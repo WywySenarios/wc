@@ -1,0 +1,3 @@
+# Sources arrive through named build contexts; the main context only carries the
+# Dockerfile.
+*

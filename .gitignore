@@ -1,6 +1,1 @@
 .env
-tmp/
-.ruff_cache/
-wc-fuse/
-wc-fuse-client/
-wc-log/

@@ -39,7 +39,12 @@ spec:
         - name: wc-harness
           image: wc-harness:dev
           imagePullPolicy: IfNotPresent
-          args: ["/workspace"]
+          args:
+            - -fuse-socket
+            - /dev/wc/control/wc-fuse.sock
+            - -fuse-project
+            - /home/eric/src/wc/fuse-test-project
+            - /workspace
           envFrom:
             - secretRef:
                 name: wc-llm
@@ -48,6 +53,9 @@ spec:
               mountPath: /workspace
             - name: tmp
               mountPath: /tmp
+            - name: wc-fuse
+              mountPath: /dev/wc
+              mountPropagation: HostToContainer
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -62,3 +70,7 @@ spec:
             claimName: wc-workspace
         - name: tmp
           emptyDir: {}
+        - name: wc-fuse
+          hostPath:
+            path: /dev/wc
+            type: Directory

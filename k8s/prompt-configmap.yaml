@@ -5,4 +5,8 @@ metadata:
   namespace: wc
 data:
   PROMPT.md: |
-    Use the bash tool to write the output of `hostname` followed by the UTC timestamp into /workspace/job.txt, then reply DONE.
+    Use the bash tool exactly once with this command:
+
+    echo agent-was-here >> writable/agent.txt; echo nope >> README.md || echo POLICY_DENIED
+
+    Then reply with DONE.

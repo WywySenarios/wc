@@ -6,6 +6,10 @@
 - This repository owns the Dockerfile, the k8s manifests, and the end-to-end docs.
 - `.env` lives here, is gitignored, and never gets committed or baked into an image.
 
+## FUSE Workspace
+
+See the `wc-fuse` repo-docs for installation.
+
 ## Testing
 
 No automated tests: verification is a build check plus two smoke runs. Both runs call the provider and cost money, so do not loop them.
@@ -48,6 +52,7 @@ To initialize k3s:
 docker run -d --name k3s --privileged --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
   -v k3s-data:/var/lib/rancher/k3s \
+  --mount type=bind,src=/dev/wc,dst=/dev/wc,bind-propagation=rshared \
   -p 127.0.0.1:6443:6443 \
   rancher/k3s:v1.37.2-k3s1 server \
     --disable=traefik --disable=servicelb --node-name wc-k3s

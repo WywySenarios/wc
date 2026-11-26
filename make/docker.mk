@@ -1,7 +1,15 @@
-.PHONY: docker-image docker-smoke
+.PHONY: docker-image docker-smoke web-image web-smoke
 
 docker-image:
 	docker build --build-context harness=wc-harness --build-context wctools=wc-tools -t $(IMAGE) .
+
+web-image:
+	docker build -t $(WEB_IMAGE) wc-web
+
+web-smoke: web-image
+	@docker rm -f wc-web-smoke >/dev/null 2>&1 || true
+	docker run --rm -d --name wc-web-smoke -p 127.0.0.1:4321:4321 $(WEB_IMAGE)
+	@echo "==> wc-web: http://127.0.0.1:4321"
 
 docker-smoke: docker-image
 	mkdir -p $(SMOKE_DIR)

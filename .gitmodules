@@ -4,3 +4,6 @@
 [submodule "wc-tools"]
 	path = wc-tools
 	url = https://github.com/WywySenarios/wc-tools
+[submodule "wc-web"]
+	path = wc-web
+	url = https://github.com/WywySenarios/wc-web.git

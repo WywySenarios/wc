@@ -1,4 +1,4 @@
-.PHONY: cluster-up kubeconfig deploy run cluster-result cluster-down
+.PHONY: k3s-up kubeconfig k3s-deploy k3s-run k3s-down web-logs
 
 k3s-up:
 	@if docker inspect $(K3S_NAME) >/dev/null 2>&1; then \
@@ -17,21 +17,19 @@ kubeconfig:
 	docker exec $(K3S_NAME) cat /etc/rancher/k3s/k3s.yaml > $(KUBECONFIG_FILE)
 	chmod 600 $(KUBECONFIG_FILE)
 
-k3s-deploy: docker-image
+k3s-deploy: docker-image web-image
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
-	docker save $(IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
+	docker save $(IMAGE) $(WEB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUBECTL) -n wc create secret generic wc-llm --from-env-file=.env --dry-run=client -o yaml | $(KUBECTL) apply -f -
-	$(KUBECTL) apply -f k8s/namespace.yaml -f k8s/pvc.yaml -f k8s/prompt-configmap.yaml
-
-k3s-run:
-	$(KUBECTL) -n wc delete job wc-harness --ignore-not-found
 	$(KUBECTL) apply -k k8s/
-	$(KUBECTL) -n wc logs -f job/wc-harness
 
-k3s-result:
-	$(KUBECTL) -n wc wait --for=condition=complete job/wc-harness --timeout=300s
-	@ls -l $(PROJECT)/writable/
-	@tail -n 5 $(PROJECT)/writable/*
+k3s-run: k3s-deploy
+	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
+	@echo "==> wc-web: http://127.0.0.1:4321"
+	$(KUBECTL) -n wc port-forward svc/wc-web 4321:4321
+
+k3s-web-logs:
+	$(KUBECTL) -n wc logs -f deploy/wc-web
 
 k3s-down:
 	-docker rm -f $(K3S_NAME)

@@ -2,6 +2,7 @@
 # cluster lifecycle lives in k3s.mk.
 
 IMAGE      ?= wc-harness:dev
+WEB_IMAGE  ?= wc-web:dev
 KUBECTL    ?= ./scripts/kubectl
 K3S_NAME   ?= k3s
 K3S_IMAGE  ?= rancher/k3s:v1.37.2-k3s1
@@ -20,9 +21,14 @@ no-goal:
 	@exit 1
 
 check:
-	cd wc-harness && out=$$(gofmt -l .); test -z "$$out" || { echo "gofmt: $$out"; exit 1; }
-	cd wc-harness && go vet ./... && go build ./...
+	cd wc-harness && ./scripts/tests/gofmt
+	cd wc-harness && ./scripts/tests/lint
+	cd wc-harness && ./scripts/tests/go_test
+	cd wc-harness && ./scripts/tests/shell_parse
 	cd wc-tools && pre-commit run --all-files
+	cd wc-web && ./scripts/tests/format
+	cd wc-web && ./scripts/tests/check
+	cd wc-web && ./scripts/tests/unit
 
 include make/docker.mk
 include make/k3s.mk

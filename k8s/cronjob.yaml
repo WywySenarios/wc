@@ -1,0 +1,89 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: wc-harness
+  namespace: wc
+spec:
+  # @TODO use a Job instead of a job disguised as a CronJob.
+  schedule: "0 0 1 1 *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 0
+  failedJobsHistoryLimit: 0
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: wc-harness
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: wc-harness
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+          initContainers:
+            - name: seed-prompt
+              image: wc-harness:dev
+              imagePullPolicy: IfNotPresent
+              command: ["cp"]
+              args: ["/seed/PROMPT.md", "/workspace/PROMPT.md"]
+              volumeMounts:
+                - name: prompt
+                  mountPath: /seed
+                  readOnly: true
+                - name: workspace
+                  mountPath: /workspace
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          containers:
+            - name: wc-harness
+              image: wc-harness:dev
+              imagePullPolicy: IfNotPresent
+              args:
+                - -fuse-socket
+                - /dev/wc/control/wc-fuse.sock
+                - -fuse-project
+                - /home/eric/src/wc/fuse-test-project
+                - -events
+                - jsonl
+                - /workspace
+              envFrom:
+                - secretRef:
+                    name: wc-llm
+              volumeMounts:
+                - name: workspace
+                  mountPath: /workspace
+                - name: tmp
+                  mountPath: /tmp
+                - name: wc-fuse
+                  mountPath: /dev/wc
+                  mountPropagation: HostToContainer
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: prompt
+              configMap:
+                name: wc-prompt
+            - name: workspace
+              persistentVolumeClaim:
+                claimName: wc-workspace
+            - name: tmp
+              emptyDir: {}
+            - name: wc-fuse
+              hostPath:
+                path: /dev/wc
+                type: Directory

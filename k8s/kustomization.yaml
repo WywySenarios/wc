@@ -4,4 +4,5 @@ resources:
   - namespace.yaml
   - pvc.yaml
   - prompt-configmap.yaml
-  - job.yaml
+  - cronjob.yaml
+  - web

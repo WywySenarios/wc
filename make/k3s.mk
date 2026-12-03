@@ -17,10 +17,39 @@ kubeconfig:
 	docker exec $(K3S_NAME) cat /etc/rancher/k3s/k3s.yaml > $(KUBECONFIG_FILE)
 	chmod 600 $(KUBECONFIG_FILE)
 
-k3s-deploy: docker-image web-image
+k3s-deploy: docker-image web-image db-image db db-migrate
+	@test -f .env || { echo "k3s-deploy: .env not found; copy .env.example" >&2; exit 1; }
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
-	docker save $(IMAGE) $(WEB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
-	$(KUBECTL) -n wc create secret generic wc-llm --from-env-file=.env --dry-run=client -o yaml | $(KUBECTL) apply -f -
+	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
+	$(KUBECTL) apply -f k8s/namespace.yaml
+	@set -a; . ./.env; set +a; \
+	: "$${WC_LLM_BASE_URL:?WC_LLM_BASE_URL is required}"; \
+	: "$${WC_LLM_MODEL:?WC_LLM_MODEL is required}"; \
+	: "$${WC_LLM_API_KEY:?WC_LLM_API_KEY is required}"; \
+	$(KUBECTL) -n wc create secret generic wc-llm \
+		--from-literal=WC_LLM_BASE_URL="$$WC_LLM_BASE_URL" \
+		--from-literal=WC_LLM_MODEL="$$WC_LLM_MODEL" \
+		--from-literal=WC_LLM_API_KEY="$$WC_LLM_API_KEY" \
+		--from-literal=WC_LLM_REASONING_EFFORT="$$WC_LLM_REASONING_EFFORT" \
+		--dry-run=client -o yaml | $(KUBECTL) apply -f -
+	@set -a; . ./.env; set +a; \
+	: "$${DATABASE_MIGRATOR_USERNAME:?DATABASE_MIGRATOR_USERNAME is required}"; \
+	: "$${DATABASE_MIGRATOR_PASSWORD:?DATABASE_MIGRATOR_PASSWORD is required}"; \
+	: "$${DATABASE_APP_USERNAME:?DATABASE_APP_USERNAME is required}"; \
+	: "$${DATABASE_APP_PASSWORD:?DATABASE_APP_PASSWORD is required}"; \
+	if [ "$(K3S_DB_HOST)" = "127.0.0.1" ] || [ "$(K3S_DB_HOST)" = "localhost" ]; then \
+		echo "k3s-deploy: warning: DB_BIND=$(DB_BIND) is not reachable from pods;" >&2; \
+		echo "            override DB_BIND with the Docker bridge gateway" >&2; \
+	fi; \
+	$(KUBECTL) -n wc create secret generic wc-db \
+		--from-literal=DATABASE_HOST="$(K3S_DB_HOST)" \
+		--from-literal=DATABASE_PORT="$(DB_PORT)" \
+		--from-literal=DATABASE_NAME="$(DB_NAME)" \
+		--from-literal=DATABASE_MIGRATOR_USERNAME="$$DATABASE_MIGRATOR_USERNAME" \
+		--from-literal=DATABASE_MIGRATOR_PASSWORD="$$DATABASE_MIGRATOR_PASSWORD" \
+		--from-literal=DATABASE_APP_USERNAME="$$DATABASE_APP_USERNAME" \
+		--from-literal=DATABASE_APP_PASSWORD="$$DATABASE_APP_PASSWORD" \
+		--dry-run=client -o yaml | $(KUBECTL) apply -f -
 	$(KUBECTL) apply -k k8s/
 
 k3s-run: k3s-deploy

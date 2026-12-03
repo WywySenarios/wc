@@ -1,5 +1,5 @@
-# Shared settings for both flows. Local image work lives in docker.mk; the
-# cluster lifecycle lives in k3s.mk.
+# Shared settings for both flows. Database work lives in db.mk; local image
+# work lives in docker.mk; the cluster lifecycle lives in k3s.mk.
 
 IMAGE      ?= wc-harness:dev
 WEB_IMAGE  ?= wc-web:dev
@@ -30,5 +30,6 @@ check:
 	cd wc-web && ./scripts/tests/check
 	cd wc-web && ./scripts/tests/unit
 
+include make/db.mk
 include make/docker.mk
 include make/k3s.mk

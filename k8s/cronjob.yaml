@@ -61,6 +61,32 @@ spec:
               envFrom:
                 - secretRef:
                     name: wc-llm
+              env:
+                - name: DATABASE_HOST
+                  valueFrom:
+                    secretKeyRef:
+                      name: wc-db
+                      key: DATABASE_HOST
+                - name: DATABASE_PORT
+                  valueFrom:
+                    secretKeyRef:
+                      name: wc-db
+                      key: DATABASE_PORT
+                - name: DATABASE_NAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: wc-db
+                      key: DATABASE_NAME
+                - name: DATABASE_APP_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: wc-db
+                      key: DATABASE_APP_USERNAME
+                - name: DATABASE_APP_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: wc-db
+                      key: DATABASE_APP_PASSWORD
               volumeMounts:
                 - name: workspace
                   mountPath: /workspace

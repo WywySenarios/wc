@@ -23,6 +23,48 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001
+      initContainers:
+        - name: db-migrate
+          image: wc-db-migrate:dev
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          workingDir: /tmp
+          env:
+            - name: HOME
+              value: /tmp
+            - name: DATABASE_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_HOST
+            - name: DATABASE_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_PORT
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_NAME
+            - name: DATABASE_MIGRATOR_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_MIGRATOR_USERNAME
+            - name: DATABASE_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_MIGRATOR_PASSWORD
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
       containers:
         - name: wc-web
           image: wc-web:dev
@@ -39,11 +81,34 @@ spec:
               value: wc
             - name: WC_WEB_CRONJOB
               value: wc-harness
-            - name: WC_WEB_STATE_DIR
-              value: /state
+            - name: DATABASE_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_HOST
+            - name: DATABASE_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_PORT
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_NAME
+            - name: DATABASE_APP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_APP_USERNAME
+            - name: DATABASE_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: wc-db
+                  key: DATABASE_APP_PASSWORD
           readinessProbe:
             httpGet:
-              path: /api/health
+              path: /api/ready
               port: http
             initialDelaySeconds: 3
             periodSeconds: 10
@@ -66,13 +131,8 @@ spec:
             capabilities:
               drop: ["ALL"]
           volumeMounts:
-            - name: state
-              mountPath: /state
             - name: tmp
               mountPath: /tmp
       volumes:
-        - name: state
-          persistentVolumeClaim:
-            claimName: wc-web-state
         - name: tmp
           emptyDir: {}

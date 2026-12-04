@@ -12,27 +12,23 @@ Runs a coding agent in a container against a workspace. @TODO configureable work
 
 ## Local quickstart
 
+Set up the database:
+
 ```sh
 make db          # local postgres:18, bootstraps wc_migrator/wc_app/wc
 make db-migrate  # Liquibase changelog
-make check       # @TODO less misleading name
-make docker-image
-make docker-smoke # harness/agent image
-make web-smoke    # http://127.0.0.1:4321
 ```
 
-### k3s quickstart (requires FUSE)
-
-`make k3s-run` builds all three images, deploys `k8s/`, runs the `db-migrate` initContainer, and serves the web.
-You can expect a kubernetes job to be created on every harness run.
-
-`make db` binds Postgres to the Docker bridge gateway by default, so pods can reach it.
+Note: `make db` binds Postgres to the Docker bridge gateway by default, so pods can reach it.
 
 ```sh
 make k3s-up
 make kubeconfig
 make k3s-run # http://127.0.0.1:4321
 ```
+
+`make k3s-run` builds all three images, deploys `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
+You can expect a kubernetes job to be created on every harness run.
 
 Teardown:
 

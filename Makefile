@@ -8,7 +8,6 @@ K3S_NAME   ?= k3s
 K3S_IMAGE  ?= rancher/k3s:v1.37.2-k3s1
 K3S_DATA   ?= k3s-data
 PROJECT    ?= /home/eric/src/wc/fuse-test-project
-SMOKE_DIR  ?= /tmp/wc-smoke
 
 REPO_NAME       := $(notdir $(CURDIR))
 KUBECONFIG_FILE := $(HOME)/.kube/configs/$(REPO_NAME)

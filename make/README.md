@@ -10,11 +10,11 @@
 
 ## Makefiles
 
-| path        | purpose              |
-| ----------- | -------------------- |
-| `db.mk`     | local database       |
-| `docker.mk` | local Docker testing |
-| `k3s.mk`    | local k3s testing    |
+| path        | purpose        |
+| ----------- | -------------- |
+| `db.mk`     | local database |
+| `docker.mk` | image builds   |
+| `k3s.mk`    | local k3s      |
 
 ## Targets
 
@@ -27,9 +27,7 @@
 | `db-stop`      | remove the local database container                            |
 | `db-reset`     | remove the local database container and data volume            |
 | `docker-image` | build `wc-harness:dev`                                         |
-| `docker-smoke` | run the harness against `/tmp/wc-smoke`                        |
 | `web-image`    | build `wc-web:dev` from `wc-web/`                              |
-| `web-smoke`    | build and run the web image detached on `127.0.0.1:4321`       |
 | `k3s-up`       | start the k3s container                                        |
 | `kubeconfig`   | write `~/.kube/configs/wc`                                     |
 | `k3s-deploy`   | import images, create `wc-llm`/`wc-db`, apply `k8s/`           |

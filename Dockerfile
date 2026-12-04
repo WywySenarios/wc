@@ -1,4 +1,4 @@
-FROM golang:1.24-alpine AS build
+FROM golang:1.27-alpine AS build
 
 # Sources come from named build contexts so the unrelated sibling repositories
 # stay out of the build and each repository keeps its own .dockerignore:

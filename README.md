@@ -7,7 +7,8 @@ Runs a coding agent in a container against a workspace. @TODO configureable work
 - chat-completions LLM endpoint
 - `docker`
 - `kubectl`
-- `.env` copied from `.env.example` (LLM and database values)
+- `helm`
+- `.env` copied from `.env.example` (LLM, database, and `WC_WEB_EVENT_TOKEN`)
 - FUSE workspaces only: the host daemon, installed from the `wc-fuse` repository
 
 ## Local quickstart
@@ -27,8 +28,7 @@ make kubeconfig
 make k3s-run # http://127.0.0.1:4321
 ```
 
-`make k3s-run` builds all three images, deploys `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
-You can expect a kubernetes job to be created on every harness run.
+`make k3s-run` installs Argo Events, builds all three images, deploys `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
 
 Teardown:
 

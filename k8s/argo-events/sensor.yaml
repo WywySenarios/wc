@@ -1,0 +1,138 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: wc-run
+  namespace: argo-events
+spec:
+  template:
+    serviceAccountName: wc-sensor
+  dependencies:
+    - name: wc-run
+      eventSourceName: wc-run
+      eventName: wc-run
+  triggers:
+    - template:
+        name: wc-harness
+        k8s:
+          operation: create
+          source:
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                generateName: wc-harness-
+                namespace: wc
+                labels:
+                  app.kubernetes.io/name: wc-harness
+                  app.kubernetes.io/managed-by: wc-sensor
+                  wc-run-id: placeholder
+              spec:
+                backoffLimit: 0
+                activeDeadlineSeconds: 900
+                ttlSecondsAfterFinished: 3600
+                template:
+                  metadata:
+                    labels:
+                      app.kubernetes.io/name: wc-harness
+                  spec:
+                    restartPolicy: Never
+                    securityContext:
+                      runAsNonRoot: true
+                      runAsUser: 10001
+                      runAsGroup: 10001
+                      fsGroup: 10001
+                    initContainers:
+                      - name: seed-prompt
+                        image: wc-harness:dev
+                        imagePullPolicy: IfNotPresent
+                        command: ["cp"]
+                        args: ["/seed/PROMPT.md", "/workspace/PROMPT.md"]
+                        volumeMounts:
+                          - name: prompt
+                            mountPath: /seed
+                            readOnly: true
+                          - name: workspace
+                            mountPath: /workspace
+                        securityContext:
+                          allowPrivilegeEscalation: false
+                          readOnlyRootFilesystem: true
+                          capabilities:
+                            drop: ["ALL"]
+                    containers:
+                      - name: wc-harness
+                        image: wc-harness:dev
+                        imagePullPolicy: IfNotPresent
+                        args:
+                          - -fuse-socket
+                          - /dev/wc/control/wc-fuse.sock
+                          - -fuse-project
+                          - /home/eric/src/wc/fuse-test-project
+                          - -events
+                          - jsonl
+                          - -session
+                          - PLACEHOLDER
+                          - /workspace
+                        envFrom:
+                          - secretRef:
+                              name: wc-llm
+                        env:
+                          - name: DATABASE_HOST
+                            valueFrom:
+                              secretKeyRef:
+                                name: wc-db
+                                key: DATABASE_HOST
+                          - name: DATABASE_PORT
+                            valueFrom:
+                              secretKeyRef:
+                                name: wc-db
+                                key: DATABASE_PORT
+                          - name: DATABASE_NAME
+                            valueFrom:
+                              secretKeyRef:
+                                name: wc-db
+                                key: DATABASE_NAME
+                          - name: DATABASE_APP_USERNAME
+                            valueFrom:
+                              secretKeyRef:
+                                name: wc-db
+                                key: DATABASE_APP_USERNAME
+                          - name: DATABASE_APP_PASSWORD
+                            valueFrom:
+                              secretKeyRef:
+                                name: wc-db
+                                key: DATABASE_APP_PASSWORD
+                        volumeMounts:
+                          - name: workspace
+                            mountPath: /workspace
+                          - name: tmp
+                            mountPath: /tmp
+                          - name: wc-fuse
+                            mountPath: /dev/wc
+                            mountPropagation: HostToContainer
+                        securityContext:
+                          allowPrivilegeEscalation: false
+                          readOnlyRootFilesystem: true
+                          capabilities:
+                            drop: ["ALL"]
+                    volumes:
+                      - name: prompt
+                        configMap:
+                          name: wc-prompt
+                      - name: workspace
+                        persistentVolumeClaim:
+                          claimName: wc-workspace
+                      - name: tmp
+                        emptyDir: {}
+                      - name: wc-fuse
+                        hostPath:
+                          path: /dev/wc
+                          type: Directory
+          parameters:
+            - src:
+                dependencyName: wc-run
+                dataKey: body.session_id
+              dest: metadata.labels.wc-run-id
+            - src:
+                dependencyName: wc-run
+                dataKey: body.session_id
+              dest: spec.template.spec.containers.0.args.7

@@ -17,7 +17,6 @@ spec:
       labels:
         app.kubernetes.io/name: wc-web
     spec:
-      serviceAccountName: wc-web
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -77,10 +76,13 @@ spec:
               value: "0.0.0.0"
             - name: PORT
               value: "4321"
-            - name: WC_WEB_NAMESPACE
-              value: wc
-            - name: WC_WEB_CRONJOB
-              value: wc-harness
+            - name: WC_WEB_EVENT_URL
+              value: http://wc-run-eventsource-svc.argo-events.svc:12000/wc-run
+            - name: WC_WEB_EVENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: wc-webhook-token
+                  key: token
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:

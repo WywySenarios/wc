@@ -1,0 +1,25 @@
+# Prove the Argo Events plumbing without the harness, FUSE, or database.
+# The Job runs busybox and prints the session id it received.
+- op: replace
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/initContainers/0/image
+  value: busybox:1.36
+- op: replace
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/containers/0/image
+  value: busybox:1.36
+- op: add
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/containers/0/command
+  value: ["sh", "-c", 'echo session=$3; test -n "$3"']
+- op: replace
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/containers/0/args
+  value: ["-events", "jsonl", "-session", "PLACEHOLDER", "/workspace"]
+- op: remove
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/containers/0/envFrom
+- op: remove
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/containers/0/env
+- op: remove
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/containers/0/volumeMounts/2
+- op: remove
+  path: /spec/triggers/0/template/k8s/source/resource/spec/template/spec/volumes/3
+- op: replace
+  path: /spec/triggers/0/template/k8s/parameters/1/dest
+  value: spec.template.spec.containers.0.args.3

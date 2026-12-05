@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# End-to-end test of the Argo Events webhook -> Sensor -> Job path.
+# Local-only: run after `make k3s-up`, `make kubeconfig`, and `make k3s-argo-events`.
+# The Job runs busybox so no harness image, FUSE mount, or database is needed.
+
+set -euo pipefail
+
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$repo_root"
+
+kubectl=./scripts/kubectl
+namespace=wc
+bus=argo-events
+session="e2e-$(date +%s)"
+port=$(shuf -i 20000-40000 -n 1)
+pf_pid=
+pf_log=
+
+fail() {
+	echo "e2e: $*" >&2
+	if [ -n "$pf_log" ] && [ -f "$pf_log" ]; then
+		cat "$pf_log" >&2 || true
+	fi
+	exit 1
+}
+
+cleanup() {
+	if [ -n "$pf_pid" ]; then
+		kill "$pf_pid" >/dev/null 2>&1 || true
+	fi
+	"$kubectl" -n "$namespace" delete job -l "wc-run-id=$session" \
+		--ignore-not-found >/dev/null 2>&1 || true
+	if [ -n "$pf_log" ]; then
+		rm -f "$pf_log"
+	fi
+}
+trap cleanup EXIT INT TERM
+
+command -v curl >/dev/null || fail "curl is required"
+test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount"
+
+"$kubectl" wait --for=condition=Ready node/wc-k3s --timeout=180s
+"$kubectl" apply -f k8s/namespace.yaml
+"$kubectl" apply -f k8s/prompt-configmap.yaml
+"$kubectl" apply -f k8s/pvc.yaml
+
+# Bring the bus up first. Otherwise the EventSource pod races it, restarts, and
+# a port-forward created before the restart points at the dead pod.
+"$kubectl" apply -f k8s/argo-events/eventbus.yaml
+"$kubectl" -n "$bus" wait --for=condition=Deployed eventbus/default --timeout=180s
+"$kubectl" -n "$bus" wait --for=condition=Configured eventbus/default --timeout=180s
+
+"$kubectl" apply -k k8s/overlays/e2e
+
+# A rotated token only reaches the pod after the kubelet syncs the secret
+# volume; recreate the EventSource pod so it mounts the current value.
+for pod in $("$kubectl" -n "$bus" get pods -o name | grep eventsource || true); do
+	"$kubectl" -n "$bus" delete "$pod" --wait=false >/dev/null
+done
+
+deploys=
+for _ in $(seq 1 60); do
+	deploys=$("$kubectl" -n "$bus" get deploy -o name | grep 'wc-run' || true)
+	[ "$(printf '%s\n' "$deploys" | grep -c 'wc-run' || true)" -ge 2 ] && break
+	sleep 1
+done
+[ -n "$deploys" ] || fail "no wc-run EventSource/Sensor deployments"
+for deploy in $deploys; do
+	"$kubectl" -n "$bus" rollout status "$deploy" --timeout=180s
+done
+
+# The webhook route is only active after the EventSource reaches the bus.
+ips=
+for _ in $(seq 1 60); do
+	ips=$("$kubectl" -n "$bus" get endpoints wc-run-eventsource-svc \
+		-o 'jsonpath={.subsets[*].addresses[*].ip}' 2>/dev/null || true)
+	[ -n "$ips" ] && break
+	sleep 1
+done
+[ -n "$ips" ] || fail "EventSource service has no endpoints"
+
+svc=$("$kubectl" -n "$bus" get svc -o name | grep 'wc-run' | head -n 1)
+[ -n "$svc" ] || fail "EventSource service not found"
+
+# The EventSource reads the bearer token from this secret; POST with the same value.
+token=$("$kubectl" -n "$bus" get secret wc-webhook-token \
+	-o 'jsonpath={.data.token}' | base64 -d)
+[ -n "$token" ] || fail "wc-webhook-token is missing"
+
+pf_log=$(mktemp)
+"$kubectl" -n "$bus" port-forward "$svc" "$port:12000" >"$pf_log" 2>&1 &
+pf_pid=$!
+url="http://127.0.0.1:$port/wc-run"
+
+posted=0
+for _ in $(seq 1 30); do
+	if curl -fsS -o /dev/null -X POST \
+		-H "Authorization: Bearer $token" \
+		-H 'content-type: application/json' \
+		-d "{\"session_id\":\"$session\"}" "$url"; then
+		posted=1
+		break
+	fi
+	sleep 1
+done
+[ "$posted" = 1 ] || fail "webhook did not accept the event"
+
+job=
+for _ in $(seq 1 60); do
+	job=$("$kubectl" -n "$namespace" get jobs -l "wc-run-id=$session" -o name | head -n 1)
+	[ -n "$job" ] && break
+	sleep 2
+done
+[ -n "$job" ] || fail "no Job for $session"
+
+"$kubectl" -n "$namespace" wait --for=condition=Complete "$job" --timeout=180s
+args=$("$kubectl" -n "$namespace" get "$job" \
+	-o 'jsonpath={range .spec.template.spec.containers[0].args[*]}{@}{"\n"}{end}')
+found=0
+prev=
+while IFS= read -r arg; do
+	if [ "$prev" = "-session" ] && [ "$arg" = "$session" ]; then
+		found=1
+	fi
+	prev=$arg
+done <<<"$args"
+[ "$found" = 1 ] || fail "args = $(printf '%s ' $args), want -session $session"
+
+noauth=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+	-H 'content-type: application/json' \
+	-d "{\"session_id\":\"$session-bad\"}" "$url")
+[ "$noauth" = 401 ] || fail "no-token status = $noauth, want 401"
+
+badauth=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+	-H 'Authorization: Bearer wrong' \
+	-H 'content-type: application/json' \
+	-d "{\"session_id\":\"$session-bad\"}" "$url")
+[ "$badauth" = 401 ] || fail "bad-token status = $badauth, want 401"
+
+echo "e2e: ok (session $session)"

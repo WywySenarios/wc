@@ -1,32 +1,29 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: wc-web
-  namespace: wc
+  name: wc-sensor
+  namespace: argo-events
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: wc-web
+  name: wc-sensor
   namespace: wc
 rules:
   - apiGroups: ["batch"]
-    resources: ["cronjobs"]
-    verbs: ["get"]
-  - apiGroups: ["batch"]
     resources: ["jobs"]
-    verbs: ["create", "get"]
+    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: wc-web
+  name: wc-sensor
   namespace: wc
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: wc-web
+  name: wc-sensor
 subjects:
   - kind: ServiceAccount
-    name: wc-web
-    namespace: wc
+    name: wc-sensor
+    namespace: argo-events

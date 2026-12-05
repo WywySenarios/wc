@@ -4,5 +4,5 @@ resources:
   - namespace.yaml
   - pvc.yaml
   - prompt-configmap.yaml
-  - cronjob.yaml
+  - argo-events
   - web

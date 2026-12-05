@@ -1,127 +1,31 @@
-# Local Postgres. The official image only runs /docker-entrypoint-initdb.d on a
-# fresh volume, so db-reset is the way to re-run bootstrap.sh.
-#
-# DB_BIND is where Postgres listens. It defaults to the Docker bridge gateway so k3s pods can reach it.
+DB_IMAGE        ?= wc-db-migrate:dev
+DB_SERVER_IMAGE ?= postgres:18
+DB_NAMESPACE    ?= wc
+DB_SERVICE      ?= wc-db
+DB_PVC          ?= wc-db-data
+DB_PORT         ?= 5432
 
-DOCKER_BRIDGE_GATEWAY := $(shell docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null)
-DB_BIND ?= $(if $(DOCKER_BRIDGE_GATEWAY),$(DOCKER_BRIDGE_GATEWAY),127.0.0.1)
-DB_HOST := 127.0.0.1
-K3S_DB_HOST := $(if $(filter 0.0.0.0,$(DB_BIND)),$(if $(DOCKER_BRIDGE_GATEWAY),$(DOCKER_BRIDGE_GATEWAY),127.0.0.1),$(DB_BIND))
+.PHONY: db db-import db-image db-stop db-reset
 
-DB_IMAGE     ?= wc-db-migrate:dev
-DB_CONTAINER ?= wc-db
-DB_VOLUME    ?= wc-db-data
-DB_PORT      ?= 5432
-DB_NAME      ?= wc
+db: k8s-tools db-import
+	$(KUBECTL) apply -f k8s/namespace.yaml
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/secrets/db | $(KUBECTL) apply -f -
+	$(KUSTOMIZE) build db | $(KUBECTL) apply -f -
+	$(KUBECTL) -n $(DB_NAMESPACE) rollout status deploy/wc-db --timeout=180s
+	@echo "==> db: ready at $(DB_SERVICE).$(DB_NAMESPACE).svc:$(DB_PORT)"
 
-DB_PUBLISH := -p $(DB_BIND):$(DB_PORT):5432
-ifeq ($(filter $(DB_BIND),127.0.0.1 0.0.0.0),)
-DB_PUBLISH += -p 127.0.0.1:$(DB_PORT):5432
-endif
-
-.PHONY: db db-image db-migrate db-test db-stop db-reset
-
-db:
-	@test -f .env || { echo "db: .env not found; copy .env.example" >&2; exit 1; }
-	@set -a; . ./.env; set +a; \
-	: "$${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; \
-	: "$${DATABASE_MIGRATOR_USERNAME:?DATABASE_MIGRATOR_USERNAME is required}"; \
-	: "$${DATABASE_MIGRATOR_PASSWORD:?DATABASE_MIGRATOR_PASSWORD is required}"; \
-	: "$${DATABASE_APP_USERNAME:?DATABASE_APP_USERNAME is required}"; \
-	: "$${DATABASE_APP_PASSWORD:?DATABASE_APP_PASSWORD is required}"; \
-	create=1; \
-	if docker inspect $(DB_CONTAINER) >/dev/null 2>&1; then \
-		if docker port $(DB_CONTAINER) 5432/tcp 2>/dev/null | grep -Fq "$(DB_BIND):$(DB_PORT)"; then \
-			create=0; \
-			docker start $(DB_CONTAINER) >/dev/null; \
-		else \
-			echo "db: recreating $(DB_CONTAINER) for bind $(DB_BIND)"; \
-			docker rm -f $(DB_CONTAINER) >/dev/null; \
-		fi; \
-	fi; \
-	if [ $$create -eq 1 ]; then \
-		docker run -d --name $(DB_CONTAINER) \
-			-e POSTGRES_PASSWORD="$$POSTGRES_PASSWORD" \
-			-e DATABASE_NAME="$(DB_NAME)" \
-			-e DATABASE_MIGRATOR_USERNAME="$$DATABASE_MIGRATOR_USERNAME" \
-			-e DATABASE_MIGRATOR_PASSWORD="$$DATABASE_MIGRATOR_PASSWORD" \
-			-e DATABASE_APP_USERNAME="$$DATABASE_APP_USERNAME" \
-			-e DATABASE_APP_PASSWORD="$$DATABASE_APP_PASSWORD" \
-			-v "$(CURDIR)/db/bootstrap.sh:/docker-entrypoint-initdb.d/00-bootstrap.sh:ro" \
-			-v $(DB_VOLUME):/var/lib/postgresql \
-			$(DB_PUBLISH) \
-			postgres:18 >/dev/null; \
-	fi; \
-	echo "==> db: waiting for postgres on $(DB_BIND):$(DB_PORT)"; \
-	i=0; until docker exec $(DB_CONTAINER) psql -U postgres -d "$(DB_NAME)" -tAc 'SELECT 1' \
-			2>/dev/null | grep -qx 1; do \
-		i=$$((i+1)); \
-		if [ $$i -ge 60 ]; then echo "db: postgres did not become ready" >&2; exit 1; fi; \
-		sleep 1; \
-	done; \
-	echo "    ok: postgres ready"
+db-import:
+	@docker inspect $(K3S_NAME) >/dev/null 2>&1 || { echo "db-import: k3s container $(K3S_NAME) is not running; run make k3s-up" >&2; exit 1; }
+	@docker exec $(K3S_NAME) ctr -n k8s.io images ls -q 2>/dev/null | grep -qx 'docker.io/library/$(DB_SERVER_IMAGE)' \
+		|| { docker pull $(DB_SERVER_IMAGE) && docker save $(DB_SERVER_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -; }
 
 db-image:
 	docker build -t $(DB_IMAGE) db
 
-db-migrate: db-image
-	@test -f .env || { echo "db-migrate: .env not found; copy .env.example" >&2; exit 1; }
-	@set -a; . ./.env; set +a; \
-	: "$${DATABASE_MIGRATOR_USERNAME:?DATABASE_MIGRATOR_USERNAME is required}"; \
-	: "$${DATABASE_MIGRATOR_PASSWORD:?DATABASE_MIGRATOR_PASSWORD is required}"; \
-	docker run --rm --network host \
-		-e DATABASE_HOST="$(DB_HOST)" \
-		-e DATABASE_PORT="$(DB_PORT)" \
-		-e DATABASE_NAME="$(DB_NAME)" \
-		-e DATABASE_MIGRATOR_USERNAME="$$DATABASE_MIGRATOR_USERNAME" \
-		-e DATABASE_MIGRATOR_PASSWORD="$$DATABASE_MIGRATOR_PASSWORD" \
-		$(DB_IMAGE) migrate
-
-db-test: db-image
-	@test -f .env || { echo "db-test: .env not found; copy .env.example" >&2; exit 1; }
-	@set -a; . ./.env; set +a; \
-	: "$${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; \
-	: "$${DATABASE_MIGRATOR_USERNAME:?DATABASE_MIGRATOR_USERNAME is required}"; \
-	: "$${DATABASE_MIGRATOR_PASSWORD:?DATABASE_MIGRATOR_PASSWORD is required}"; \
-	: "$${DATABASE_APP_USERNAME:?DATABASE_APP_USERNAME is required}"; \
-	: "$${DATABASE_APP_PASSWORD:?DATABASE_APP_PASSWORD is required}"; \
-	name="wc-test-$$$$"; \
-	port="$$(shuf -i 20000-50000 -n 1)"; \
-	cleanup() { docker rm -f "$$name" >/dev/null 2>&1 || true; }; \
-	trap cleanup EXIT INT TERM; \
-	docker run -d --name "$$name" \
-		-e POSTGRES_PASSWORD="$$POSTGRES_PASSWORD" \
-		-e DATABASE_NAME="$(DB_NAME)" \
-		-e DATABASE_MIGRATOR_USERNAME="$$DATABASE_MIGRATOR_USERNAME" \
-		-e DATABASE_MIGRATOR_PASSWORD="$$DATABASE_MIGRATOR_PASSWORD" \
-		-e DATABASE_APP_USERNAME="$$DATABASE_APP_USERNAME" \
-		-e DATABASE_APP_PASSWORD="$$DATABASE_APP_PASSWORD" \
-		-v "$(CURDIR)/db/bootstrap.sh:/docker-entrypoint-initdb.d/00-bootstrap.sh:ro" \
-		-p 127.0.0.1:$$port:5432 \
-		postgres:18 >/dev/null; \
-	i=0; until docker exec "$$name" psql -U postgres -d "$(DB_NAME)" -tAc 'SELECT 1' \
-			2>/dev/null | grep -qx 1; do \
-		i=$$((i+1)); \
-		if [ $$i -ge 60 ]; then echo "db-test: postgres did not become ready" >&2; exit 1; fi; \
-		sleep 1; \
-	done; \
-	docker run --rm --network host \
-		-e DATABASE_HOST=127.0.0.1 \
-		-e DATABASE_PORT=$$port \
-		-e DATABASE_NAME="$(DB_NAME)" \
-		-e DATABASE_MIGRATOR_USERNAME="$$DATABASE_MIGRATOR_USERNAME" \
-		-e DATABASE_MIGRATOR_PASSWORD="$$DATABASE_MIGRATOR_PASSWORD" \
-		$(DB_IMAGE) migrate; \
-	export DATABASE_HOST=127.0.0.1; \
-	export DATABASE_PORT=$$port; \
-	export DATABASE_NAME="$(DB_NAME)"; \
-	export DATABASE_APP_USERNAME="$$DATABASE_APP_USERNAME"; \
-	export DATABASE_APP_PASSWORD="$$DATABASE_APP_PASSWORD"; \
-	( cd wc-harness && ./scripts/tests/go_test ) && \
-	( cd wc-web && ./scripts/tests/unit )
-
 db-stop:
-	-docker rm -f $(DB_CONTAINER)
+	-$(KUBECTL) -n $(DB_NAMESPACE) scale deploy/wc-db --replicas=0
+	-$(KUBECTL) -n $(DB_NAMESPACE) wait --for=delete pod -l app.kubernetes.io/name=wc-db --timeout=120s
 
 db-reset: db-stop
-	-docker volume rm -f $(DB_VOLUME)
+	-$(KUBECTL) -n $(DB_NAMESPACE) delete pvc $(DB_PVC) --ignore-not-found --wait=true
+	$(MAKE) db

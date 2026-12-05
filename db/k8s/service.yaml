@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wc-db
+  namespace: wc
+  labels:
+    app.kubernetes.io/name: wc-db
+spec:
+  selector:
+    app.kubernetes.io/name: wc-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

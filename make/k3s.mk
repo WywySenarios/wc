@@ -57,31 +57,14 @@ k8s-secrets: k8s-tools
 
 k8s-secrets-edit: k8s-tools
 	sops k8s/secrets/wc.sops.yaml
+	sops k8s/secrets/db/wc-db.sops.yaml
 
-k3s-deploy: docker-image web-image db-image db db-migrate k3s-argo-events
-	@test -f .env || { echo "k3s-deploy: .env not found; copy .env.example" >&2; exit 1; }
+k3s-deploy: docker-image web-image db-image k3s-argo-events
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUBECTL) apply -f k8s/namespace.yaml
 	$(MAKE) k8s-secrets
-	@set -a; . ./.env; set +a; \
-	: "$${DATABASE_MIGRATOR_USERNAME:?DATABASE_MIGRATOR_USERNAME is required}"; \
-	: "$${DATABASE_MIGRATOR_PASSWORD:?DATABASE_MIGRATOR_PASSWORD is required}"; \
-	: "$${DATABASE_APP_USERNAME:?DATABASE_APP_USERNAME is required}"; \
-	: "$${DATABASE_APP_PASSWORD:?DATABASE_APP_PASSWORD is required}"; \
-	if [ "$(K3S_DB_HOST)" = "127.0.0.1" ] || [ "$(K3S_DB_HOST)" = "localhost" ]; then \
-		echo "k3s-deploy: warning: DB_BIND=$(DB_BIND) is not reachable from pods;" >&2; \
-		echo "            override DB_BIND with the Docker bridge gateway" >&2; \
-	fi; \
-	$(KUBECTL) -n wc create secret generic wc-db \
-		--from-literal=DATABASE_HOST="$(K3S_DB_HOST)" \
-		--from-literal=DATABASE_PORT="$(DB_PORT)" \
-		--from-literal=DATABASE_NAME="$(DB_NAME)" \
-		--from-literal=DATABASE_MIGRATOR_USERNAME="$$DATABASE_MIGRATOR_USERNAME" \
-		--from-literal=DATABASE_MIGRATOR_PASSWORD="$$DATABASE_MIGRATOR_PASSWORD" \
-		--from-literal=DATABASE_APP_USERNAME="$$DATABASE_APP_USERNAME" \
-		--from-literal=DATABASE_APP_PASSWORD="$$DATABASE_APP_PASSWORD" \
-		--dry-run=client -o yaml | $(KUBECTL) apply -f -
+	$(MAKE) db
 	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s | $(KUBECTL) apply -f -
 	@for pod in $$($(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) get pods -o name | grep eventsource || true); do \
 		$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) delete "$$pod" --wait=false >/dev/null; \

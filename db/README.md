@@ -6,14 +6,19 @@ Liquibase runner and superuser bootstrap for the `wc` database.
 
 ## Local database
 
-`make db` starts `postgres:18` with `bootstrap.sh` mounted into
-`/docker-entrypoint-initdb.d/`. It binds to the Docker bridge gateway by default
-and also publishes `127.0.0.1` for host tools. Postgres 18 keeps its data under
-`/var/lib/postgresql` (not `/var/lib/postgresql/data`).
+`make db` applies `db/k8s/` to the local k3s cluster: a `postgres:18`
+Deployment backed by the `wc-db-data` PVC, with `bootstrap.sh` mounted as a
+ConfigMap at `/docker-entrypoint-initdb.d/`. Run `make k3s-up` and
+`make kubeconfig` first. Postgres 18 keeps its data under `/var/lib/postgresql`
+(not `/var/lib/postgresql/data`).
 
-For `make` flows, the Makefile supplies `DATABASE_HOST`, `DATABASE_PORT`, and
-`DATABASE_NAME` from `DB_HOST`/`DB_PORT`/`DB_NAME`; direct invocations must set
-them.
+The `wc-db` Secret is SOPS-encrypted in `k8s/secrets/db/wc-db.sops.yaml` and
+rendered with ksops by `make k8s-secrets` (full flow) or `make db` (DB only).
+In-cluster consumers read `DATABASE_HOST` (`wc-db`), `DATABASE_PORT`, and
+`DATABASE_NAME` from that Secret.
+
+The official image only runs `/docker-entrypoint-initdb.d` on a fresh volume,
+so `make db-reset` deletes the PVC and re-runs `bootstrap.sh`.
 
 ## Migrations
 

@@ -1,1 +1,6 @@
 .env
+# Never commit decrypted SOPS output.
+k8s/secrets/*.dec.yaml
+k8s/secrets/*.dec.yml
+k8s/secrets/*.plain.yaml
+k8s/secrets/*.plain.yml

@@ -4,5 +4,6 @@ resources:
   - namespace.yaml
   - pvc.yaml
   - prompt-configmap.yaml
+  - llm-configmap.yaml
   - argo-events
   - web

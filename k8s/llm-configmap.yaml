@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wc-llm-config
+  namespace: wc
+data:
+  WC_LLM_BASE_URL: https://api.openai.com/v1/chat/completions
+  WC_LLM_MODEL: gpt-5.6-luna
+  WC_LLM_REASONING_EFFORT: none

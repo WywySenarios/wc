@@ -3,7 +3,10 @@ ARGO_EVENTS_NAMESPACE     ?= argo-events
 ARGO_EVENTS_CHART_VERSION ?= 2.4.28
 ARGO_EVENTS_IMAGE_TAG     ?= v1.9.11
 
-.PHONY: k3s-up kubeconfig k3s-argo-events k3s-deploy k3s-run k3s-e2e k3s-down web-logs
+KUSTOMIZE         ?= kustomize
+KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
+
+.PHONY: k3s-up kubeconfig k3s-argo-events k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy k3s-run k3s-e2e k3s-down web-logs
 
 k3s-up:
 	@if docker inspect $(K3S_NAME) >/dev/null 2>&1; then \
@@ -29,7 +32,6 @@ kubeconfig:
 
 k3s-argo-events:
 	@command -v helm >/dev/null || { echo "k3s-argo-events: helm is required" >&2; exit 1; }
-	@test -f .env || { echo "k3s-argo-events: .env not found; copy .env.example" >&2; exit 1; }
 	@i=0; until $(KUBECTL) get --raw=/readyz >/dev/null 2>&1; do \
 		i=$$((i+1)); \
 		[ $$i -ge 120 ] && { echo "k3s-argo-events: API server did not become ready" >&2; exit 1; }; \
@@ -44,27 +46,24 @@ k3s-argo-events:
 		--version $(ARGO_EVENTS_CHART_VERSION) \
 		--set global.image.tag=$(ARGO_EVENTS_IMAGE_TAG) \
 		--wait --timeout 5m
-	@set -a; . ./.env; set +a; \
-	: "$${WC_WEB_EVENT_TOKEN:?WC_WEB_EVENT_TOKEN is required}"; \
-	$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) create secret generic wc-webhook-token \
-		--from-literal=token="$$WC_WEB_EVENT_TOKEN" \
-		--dry-run=client -o yaml | $(KUBECTL) apply -f -
+
+k8s-tools:
+	@command -v $(KUSTOMIZE) >/dev/null || { echo "k8s-tools: kustomize is required" >&2; exit 1; }
+	@command -v ksops >/dev/null || { echo "k8s-tools: ksops is required" >&2; exit 1; }
+	@command -v sops >/dev/null || { echo "k8s-tools: sops is required" >&2; exit 1; }
+
+k8s-secrets: k8s-tools
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/secrets | $(KUBECTL) apply -f -
+
+k8s-secrets-edit: k8s-tools
+	sops k8s/secrets/wc.sops.yaml
 
 k3s-deploy: docker-image web-image db-image db db-migrate k3s-argo-events
 	@test -f .env || { echo "k3s-deploy: .env not found; copy .env.example" >&2; exit 1; }
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUBECTL) apply -f k8s/namespace.yaml
-	@set -a; . ./.env; set +a; \
-	: "$${WC_LLM_BASE_URL:?WC_LLM_BASE_URL is required}"; \
-	: "$${WC_LLM_MODEL:?WC_LLM_MODEL is required}"; \
-	: "$${WC_LLM_API_KEY:?WC_LLM_API_KEY is required}"; \
-	$(KUBECTL) -n wc create secret generic wc-llm \
-		--from-literal=WC_LLM_BASE_URL="$$WC_LLM_BASE_URL" \
-		--from-literal=WC_LLM_MODEL="$$WC_LLM_MODEL" \
-		--from-literal=WC_LLM_API_KEY="$$WC_LLM_API_KEY" \
-		--from-literal=WC_LLM_REASONING_EFFORT="$$WC_LLM_REASONING_EFFORT" \
-		--dry-run=client -o yaml | $(KUBECTL) apply -f -
+	$(MAKE) k8s-secrets
 	@set -a; . ./.env; set +a; \
 	: "$${DATABASE_MIGRATOR_USERNAME:?DATABASE_MIGRATOR_USERNAME is required}"; \
 	: "$${DATABASE_MIGRATOR_PASSWORD:?DATABASE_MIGRATOR_PASSWORD is required}"; \
@@ -83,12 +82,7 @@ k3s-deploy: docker-image web-image db-image db db-migrate k3s-argo-events
 		--from-literal=DATABASE_APP_USERNAME="$$DATABASE_APP_USERNAME" \
 		--from-literal=DATABASE_APP_PASSWORD="$$DATABASE_APP_PASSWORD" \
 		--dry-run=client -o yaml | $(KUBECTL) apply -f -
-	@set -a; . ./.env; set +a; \
-	: "$${WC_WEB_EVENT_TOKEN:?WC_WEB_EVENT_TOKEN is required}"; \
-	$(KUBECTL) -n wc create secret generic wc-webhook-token \
-		--from-literal=token="$$WC_WEB_EVENT_TOKEN" \
-		--dry-run=client -o yaml | $(KUBECTL) apply -f -
-	$(KUBECTL) apply -k k8s/
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s | $(KUBECTL) apply -f -
 	@for pod in $$($(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) get pods -o name | grep eventsource || true); do \
 		$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) delete "$$pod" --wait=false >/dev/null; \
 	done

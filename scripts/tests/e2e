@@ -9,6 +9,7 @@ repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$repo_root"
 
 kubectl=./scripts/kubectl
+kustomize=kustomize
 namespace=wc
 bus=argo-events
 session="e2e-$(date +%s)"
@@ -37,6 +38,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 command -v curl >/dev/null || fail "curl is required"
+command -v "$kustomize" >/dev/null || fail "kustomize is required"
+command -v ksops >/dev/null || fail "ksops is required"
 test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount"
 
 "$kubectl" wait --for=condition=Ready node/wc-k3s --timeout=180s
@@ -50,7 +53,8 @@ test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount
 "$kubectl" -n "$bus" wait --for=condition=Deployed eventbus/default --timeout=180s
 "$kubectl" -n "$bus" wait --for=condition=Configured eventbus/default --timeout=180s
 
-"$kubectl" apply -k k8s/overlays/e2e
+"$kustomize" build --enable-alpha-plugins --enable-exec k8s/secrets | "$kubectl" apply -f -
+"$kustomize" build --enable-alpha-plugins --enable-exec k8s/overlays/e2e | "$kubectl" apply -f -
 
 # A rotated token only reaches the pod after the kubelet syncs the secret
 # volume; recreate the EventSource pod so it mounts the current value.

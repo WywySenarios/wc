@@ -75,6 +75,8 @@ spec:
                         envFrom:
                           - secretRef:
                               name: wc-llm
+                          - configMapRef:
+                              name: wc-llm-config
                         env:
                           - name: DATABASE_HOST
                             valueFrom:

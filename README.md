@@ -8,7 +8,8 @@ Runs a coding agent in a container against a workspace. @TODO configureable work
 - `docker`
 - `kubectl`
 - `helm`
-- `.env` copied from `.env.example` (LLM, database, and `WC_WEB_EVENT_TOKEN`)
+- `kustomize`, `ksops`, `sops`, and `age` (provided by dotfiles)
+- `.env` copied from `.env.example` (database values for local runs)
 - FUSE workspaces only: the host daemon, installed from the `wc-fuse` repository
 
 ## Local quickstart
@@ -28,7 +29,7 @@ make kubeconfig
 make k3s-run # http://127.0.0.1:4321
 ```
 
-`make k3s-run` installs Argo Events, builds all three images, deploys `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
+`make k3s-run` installs Argo Events, builds all three images, applies the SOPS secrets, deploys `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
 
 Teardown:
 
@@ -37,6 +38,15 @@ make k3s-down
 make db-stop
 rm ~/.kube/configs/wc
 ```
+
+## Cluster secrets
+
+`wc-llm` (API key) and `wc-webhook-token` are committed SOPS-encrypted manifests
+in `k8s/secrets/wc.sops.yaml`, rendered through kustomize + ksops. Non-secret
+LLM settings live in `k8s/llm-configmap.yaml`.
+
+- Rotate: `make k8s-secrets-edit`
+- Apply only: `make k8s-secrets`
 
 ## Known Issues
 

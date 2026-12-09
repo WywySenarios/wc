@@ -41,3 +41,210 @@ REVOKE ALL PRIVILEGES ON TABLE public.DATABASECHANGELOG, public.DATABASECHANGELO
 --rollback REVOKE USAGE ON SCHEMA public FROM wc_app;
 --rollback REVOKE USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public FROM wc_app;
 --rollback REVOKE ALL PRIVILEGES ON TABLE public.DATABASECHANGELOG, public.DATABASECHANGELOGLOCK FROM wc_app;
+
+--changeset wc_migrator:expand-events-1
+-- Sessions becomes the conversation row.
+-- Events gain typed child tables.
+-- payload stays (becomes nullable) until f-events-1 so the backfill and a rolling writer switch can read it.
+ALTER TABLE sessions DROP CONSTRAINT sessions_status_check;
+
+ALTER TABLE sessions
+    ADD COLUMN model             TEXT CHECK (model IS NULL OR model <> ''),
+    ADD COLUMN inactive_since    TIMESTAMPTZ,
+    ADD COLUMN inactivity_reason TEXT;
+
+UPDATE sessions SET status = 'active'
+ WHERE status = 'running';
+
+UPDATE sessions
+   SET status = 'idle',
+       inactive_since = GREATEST(COALESCE(finished_at, created_at), created_at),
+       inactivity_reason = 'answer'
+ WHERE status = 'completed';
+
+UPDATE sessions
+   SET status = 'failure',
+       inactive_since = GREATEST(COALESCE(finished_at, created_at), created_at),
+       inactivity_reason = 'failed'
+ WHERE status IN ('failed', 'unknown');
+
+ALTER TABLE sessions
+    ADD CONSTRAINT sessions_status_check CHECK (status IN (
+        'pending', 'active', 'idle', 'failure')), 
+    ADD CONSTRAINT sessions_inactivity_parity CHECK (
+        (status IN ('pending', 'active')
+            AND inactive_since IS NULL AND inactivity_reason IS NULL)
+     OR (status = 'idle'
+            AND inactive_since IS NOT NULL AND inactivity_reason = 'answer')
+     OR (status = 'failure'
+            AND inactive_since IS NOT NULL
+            AND inactivity_reason IN ('failed', 'max_turns', 'interrupted'))
+    ),
+    ADD CONSTRAINT sessions_inactive_after_created
+        CHECK (inactive_since IS NULL OR inactive_since >= created_at),
+    ADD CONSTRAINT sessions_id_check
+        CHECK (id ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+
+ALTER TABLE events ALTER COLUMN payload DROP NOT NULL;
+-- Composite FK target so a child can pin itself to an event of the same type.
+ALTER TABLE events ADD CONSTRAINT events_id_type_unique UNIQUE (id, type);
+
+CREATE TABLE event_text (
+    event_id   BIGINT PRIMARY KEY,
+    event_type TEXT NOT NULL CHECK (event_type IN (
+                   'assistant_delta', 'assistant_message')),
+    body       TEXT NOT NULL CHECK (body <> ''),
+    CONSTRAINT event_text_event_fk FOREIGN KEY (event_id, event_type)
+        REFERENCES events (id, type) ON DELETE CASCADE
+);
+
+CREATE TABLE event_tool_call (
+    event_id   BIGINT PRIMARY KEY,
+    event_type TEXT NOT NULL DEFAULT 'tool_call' CHECK (event_type = 'tool_call'),
+    call_id    TEXT NOT NULL CHECK (call_id <> ''),
+    name       TEXT NOT NULL CHECK (name <> ''),
+    arguments  TEXT NOT NULL DEFAULT '',
+    CONSTRAINT event_tool_call_event_fk FOREIGN KEY (event_id, event_type)
+        REFERENCES events (id, type) ON DELETE CASCADE,
+    CONSTRAINT event_tool_call_id_name_unique UNIQUE (event_id, name)
+);
+
+CREATE TABLE event_tool_result (
+    event_id      BIGINT PRIMARY KEY,
+    event_type    TEXT NOT NULL DEFAULT 'tool_result' CHECK (event_type = 'tool_result'),
+    call_event_id BIGINT NOT NULL,
+    started_at    TIMESTAMPTZ NOT NULL,
+    exit_code     INTEGER NOT NULL,
+    duration_ms   BIGINT NOT NULL CHECK (duration_ms >= 0),
+    output        TEXT NOT NULL,
+    truncated     BOOLEAN NOT NULL,
+    CONSTRAINT event_tool_result_event_fk FOREIGN KEY (event_id, event_type)
+        REFERENCES events (id, type) ON DELETE CASCADE,
+    CONSTRAINT event_tool_result_call_fk FOREIGN KEY (call_event_id)
+        REFERENCES event_tool_call (event_id) ON DELETE CASCADE,
+    CONSTRAINT event_tool_result_one_per_call UNIQUE (call_event_id)
+);
+
+CREATE TABLE event_error (
+    event_id   BIGINT PRIMARY KEY,
+    event_type TEXT NOT NULL DEFAULT 'error' CHECK (event_type = 'error'),
+    message    TEXT NOT NULL CHECK (message <> ''),
+    CONSTRAINT event_error_event_fk FOREIGN KEY (event_id, event_type)
+        REFERENCES events (id, type) ON DELETE CASCADE
+);
+
+CREATE TABLE event_turn_end (
+    event_id   BIGINT PRIMARY KEY,
+    event_type TEXT NOT NULL DEFAULT 'turn_end' CHECK (event_type = 'turn_end'),
+    reason     TEXT NOT NULL CHECK (reason IN (
+                   'answer', 'failed', 'max_turns', 'interrupted')),
+    CONSTRAINT event_turn_end_event_fk FOREIGN KEY (event_id, event_type)
+        REFERENCES events (id, type) ON DELETE CASCADE
+);
+
+CREATE VIEW event_feed AS
+SELECT e.session_id, e.seq, e.type, e.created_at,
+       t.body        AS text,
+       c.call_id     AS tool_call_id,
+       c.name        AS tool_name,
+       c.arguments   AS tool_arguments,
+       rc.call_id    AS result_call_id,
+       rc.name       AS result_name,
+       r.started_at, r.exit_code, r.duration_ms, r.output, r.truncated,
+       er.message,
+       te.reason     AS turn_end_reason,
+       COALESCE(te.reason = 'answer', false) AS ok
+FROM events e
+LEFT JOIN event_text        t  ON t.event_id  = e.id
+LEFT JOIN event_tool_call   c  ON c.event_id  = e.id
+LEFT JOIN event_tool_result r  ON r.event_id  = e.id
+LEFT JOIN event_tool_call   rc ON rc.event_id = r.call_event_id
+LEFT JOIN event_error       er ON er.event_id = e.id
+LEFT JOIN event_turn_end    te ON te.event_id = e.id;
+
+--changeset wc_migrator:backfill-events-payloads
+-- Move the old payload shapes into the child tables.
+-- Tighten events.type.
+-- Migrates data from the payload column into the respective child tables.
+
+UPDATE sessions s
+   SET model = start.model
+  FROM (
+        SELECT DISTINCT ON (session_id) session_id, payload->>'model' AS model
+          FROM events
+         WHERE type = 'session_start' AND COALESCE(payload->>'model', '') <> ''
+         ORDER BY session_id, id
+       ) AS start
+ WHERE s.id = start.session_id;
+
+-- session_end becomes turn_end before the child FK is inserted.
+UPDATE events SET type = 'turn_end' WHERE type = 'session_end';
+
+INSERT INTO event_turn_end (event_id, event_type, reason)
+SELECT id, 'turn_end',
+       CASE WHEN COALESCE((payload->>'ok')::boolean, false)
+            THEN 'answer' ELSE 'failed' END
+  FROM events
+ WHERE type = 'turn_end';
+
+INSERT INTO event_text (event_id, event_type, body)
+SELECT id, type, payload->>'text'
+  FROM events
+ WHERE type IN ('assistant_delta', 'assistant_message')
+   AND COALESCE(payload->>'text', '') <> '';
+
+INSERT INTO event_tool_call (event_id, event_type, call_id, name, arguments)
+SELECT id, 'tool_call', payload->>'id', payload->>'name',
+       COALESCE(payload->>'args', '')
+  FROM events
+ WHERE type = 'tool_call';
+
+INSERT INTO event_tool_result (
+    event_id, event_type, call_event_id, started_at,
+    exit_code, duration_ms, output, truncated)
+SELECT r.id, 'tool_result', c.id,
+       r.created_at - (COALESCE((r.payload->>'duration_ms')::bigint, 0)
+                       * interval '1 millisecond'),
+       COALESCE((r.payload->>'exit')::int, -1),
+       COALESCE((r.payload->>'duration_ms')::bigint, 0),
+       COALESCE(r.payload->>'output', ''),
+       COALESCE((r.payload->>'truncated')::boolean, false)
+  FROM events r
+  JOIN LATERAL (
+        SELECT c.id
+          FROM events c
+         WHERE c.session_id = r.session_id
+           AND c.type = 'tool_call'
+           AND c.payload->>'id' = r.payload->>'id'
+           AND c.seq < r.seq
+         ORDER BY c.seq DESC
+         LIMIT 1
+       ) c ON true
+ WHERE r.type = 'tool_result';
+
+INSERT INTO event_error (event_id, event_type, message)
+SELECT id, 'error', payload->>'message'
+  FROM events
+ WHERE type = 'error' AND COALESCE(payload->>'message', '') <> '';
+
+-- session_start is no longer an event; the model now lives on sessions.
+DELETE FROM events WHERE type = 'session_start';
+
+ALTER TABLE events
+    ADD CONSTRAINT events_type_check CHECK (type IN (
+        'assistant_delta', 'assistant_message',
+        'tool_call', 'tool_result', 'error', 'turn_end'));
+
+--changeset wc_migrator:grants-events
+-- DML for the typed child tables and read access to the replay view.
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    event_text, event_tool_call, event_tool_result, event_error, event_turn_end
+    TO wc_app;
+GRANT SELECT ON event_feed TO wc_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO wc_app;
+--rollback REVOKE SELECT, INSERT, UPDATE, DELETE ON event_text, event_tool_call, event_tool_result, event_error, event_turn_end FROM wc_app;
+--rollback REVOKE SELECT ON event_feed FROM wc_app;
+
+--changeset wc_migrator:drop-events-payload-destructive
+ALTER TABLE events DROP COLUMN payload;
+ALTER TABLE sessions DROP COLUMN finished_at;

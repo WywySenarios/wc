@@ -20,7 +20,7 @@ db-import:
 		|| { docker pull $(DB_SERVER_IMAGE) && docker save $(DB_SERVER_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -; }
 
 db-image:
-	docker build -t $(DB_IMAGE) db
+	docker build -f db/Dockerfile --build-context wctools=wc-tools -t $(DB_IMAGE) db
 
 db-stop:
 	-$(KUBECTL) -n $(DB_NAMESPACE) scale deploy/wc-db --replicas=0

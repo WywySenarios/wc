@@ -1,0 +1,27 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: wc-harness
+  namespace: wc
+spec:
+  scaleTargetRef:
+    name: wc-harness
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          # A finished burst should return to the warm receiver promptly.
+          stabilizationWindowSeconds: 30
+  triggers:
+    - type: postgresql
+      authenticationRef:
+        name: wc-harness-db
+      metadata:
+        # KEDA runs in another namespace, so the short wc-db name does not resolve.
+        host: wc-db.wc.svc
+        sslmode: disable
+        # One row per queued or running session, plus the warm receiver.
+        query: SELECT (count(*) + 1)::int FROM sessions WHERE status IN ('pending','active')
+        targetQueryValue: "1"

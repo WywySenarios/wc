@@ -1,12 +1,10 @@
-ARGO_EVENTS_RELEASE       ?= argo-events
-ARGO_EVENTS_NAMESPACE     ?= argo-events
-ARGO_EVENTS_CHART_VERSION ?= 2.4.28
-ARGO_EVENTS_IMAGE_TAG     ?= v1.9.11
+KEDA_NAMESPACE     ?= keda
+KEDA_CHART_VERSION ?= 2.21.1
 
 KUSTOMIZE         ?= kustomize
 KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
 
-.PHONY: k3s-up kubeconfig k3s-argo-events k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy k3s-run k3s-e2e k3s-down web-logs
+.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy k3s-run k3s-e2e k3s-down web-logs
 
 k3s-up:
 	@if docker inspect $(K3S_NAME) >/dev/null 2>&1; then \
@@ -30,21 +28,20 @@ kubeconfig:
 	docker exec $(K3S_NAME) cat /etc/rancher/k3s/k3s.yaml > $(KUBECONFIG_FILE)
 	chmod 600 $(KUBECONFIG_FILE)
 
-k3s-argo-events:
-	@command -v helm >/dev/null || { echo "k3s-argo-events: helm is required" >&2; exit 1; }
+k3s-keda:
+	@command -v helm >/dev/null || { echo "k3s-keda: helm is required" >&2; exit 1; }
 	@i=0; until $(KUBECTL) get --raw=/readyz >/dev/null 2>&1; do \
 		i=$$((i+1)); \
-		[ $$i -ge 120 ] && { echo "k3s-argo-events: API server did not become ready" >&2; exit 1; }; \
+		[ $$i -ge 120 ] && { echo "k3s-keda: API server did not become ready" >&2; exit 1; }; \
 		sleep 1; \
 	done
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
-	helm repo add argo https://argoproj.github.io/argo-helm --force-update
-	helm repo update argo
-	helm upgrade --install $(ARGO_EVENTS_RELEASE) argo/argo-events \
+	helm repo add kedacore https://kedacore.github.io/charts --force-update
+	helm repo update kedacore
+	helm upgrade --install keda kedacore/keda \
 		--kubeconfig $(KUBECONFIG_FILE) \
-		--namespace $(ARGO_EVENTS_NAMESPACE) --create-namespace \
-		--version $(ARGO_EVENTS_CHART_VERSION) \
-		--set global.image.tag=$(ARGO_EVENTS_IMAGE_TAG) \
+		--namespace $(KEDA_NAMESPACE) --create-namespace \
+		--version $(KEDA_CHART_VERSION) \
 		--wait --timeout 5m
 
 k8s-tools:
@@ -59,21 +56,15 @@ k8s-secrets-edit: k8s-tools
 	sops k8s/secrets/wc.sops.yaml
 	sops k8s/secrets/db/wc-db.sops.yaml
 
-k3s-deploy: docker-image web-image db-image k3s-argo-events
+k3s-deploy: docker-image web-image db-image k3s-keda
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUBECTL) apply -f k8s/namespace.yaml
 	$(MAKE) k8s-secrets
 	$(MAKE) db
 	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s | $(KUBECTL) apply -f -
-	@for pod in $$($(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) get pods -o name | grep eventsource || true); do \
-		$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) delete "$$pod" --wait=false >/dev/null; \
-	done
-	$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) wait --for=condition=Deployed eventbus/default --timeout=180s
-	$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) wait --for=condition=Configured eventbus/default --timeout=180s
-	@for deploy in $$($(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) get deploy -o name | grep 'wc-run' || true); do \
-		$(KUBECTL) -n $(ARGO_EVENTS_NAMESPACE) rollout status "$$deploy" --timeout=180s; \
-	done
+	$(KUBECTL) -n wc rollout status deploy/wc-harness --timeout=180s
+	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 
 k3s-run: k3s-deploy
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
@@ -83,7 +74,7 @@ k3s-run: k3s-deploy
 k3s-web-logs:
 	$(KUBECTL) -n wc logs -f deploy/wc-web
 
-k3s-e2e: k3s-up kubeconfig k3s-argo-events
+k3s-e2e: k3s-up kubeconfig k3s-deploy
 	./scripts/tests/e2e
 
 k3s-down:

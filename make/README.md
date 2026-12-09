@@ -31,16 +31,16 @@
 | `web-image`        | build `wc-web:dev` from `wc-web/`                                    |
 | `k3s-up`           | start the k3s container                                              |
 | `kubeconfig`       | write `~/.kube/configs/wc`                                           |
-| `k3s-argo-events`  | install Argo Events                                                  |
+| `k3s-keda`         | install KEDA                                                         |
 | `k8s-secrets`      | render and apply the SOPS secrets                                    |
 | `k8s-secrets-edit` | edit or rotate the SOPS secrets                                      |
-| `k3s-deploy`       | import images, install Argo Events, apply secrets, `db/k8s/`, `k8s/` |
+| `k3s-deploy`       | import images, install KEDA, apply secrets, `db/k8s/`, `k8s/`        |
 | `k3s-run`          | build/deploy everything and serve `wc-web` on `127.0.0.1:4321`       |
-| `k3s-e2e`          | prove webhook auth → EventBus → Sensor → busybox Job                 |
+| `k3s-e2e`          | prove the wake trigger, duplicate-hint idempotency, and KEDA scaling |
 | `k3s-web-logs`     | follow the web Deployment logs                                       |
 | `k3s-down`         | remove the k3s container and data volume                             |
 
-`k8s-secrets` renders `k8s/secrets/` with kustomize + ksops and applies the LLM key, webhook token, and DB credentials.
+`k8s-secrets` renders `k8s/secrets/` with kustomize + ksops and applies the LLM key and DB credentials.
 
 ## In-cluster database
 

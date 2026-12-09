@@ -76,13 +76,6 @@ spec:
               value: "0.0.0.0"
             - name: PORT
               value: "4321"
-            - name: WC_WEB_EVENT_URL
-              value: http://wc-run-eventsource-svc.argo-events.svc:12000/wc-run
-            - name: WC_WEB_EVENT_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: wc-webhook-token
-                  key: token
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:

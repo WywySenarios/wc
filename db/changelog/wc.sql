@@ -248,3 +248,45 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO wc_app;
 --changeset wc_migrator:drop-events-payload-destructive
 ALTER TABLE events DROP COLUMN payload;
 ALTER TABLE sessions DROP COLUMN finished_at;
+
+--changeset wc_migrator:harness-claims-1
+-- Claim/lease columns for the long-lived harness worker. A lease expiry is an
+-- interruption and reuses 'interrupted'; sessions_inactivity_parity and
+-- event_turn_end.reason are unchanged.
+ALTER TABLE sessions
+    ADD COLUMN worker_id        TEXT,
+    ADD COLUMN lease_expires_at TIMESTAMPTZ,
+    ADD COLUMN attempts         INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE sessions
+    ADD CONSTRAINT sessions_lease_parity CHECK (
+        (status = 'active' AND worker_id IS NOT NULL AND lease_expires_at IS NOT NULL)
+     OR (status <> 'active' AND worker_id IS NULL AND lease_expires_at IS NULL)),
+    ADD CONSTRAINT sessions_worker_id_check CHECK (
+        worker_id IS NULL OR worker_id ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+
+CREATE INDEX sessions_pending_idx ON sessions (created_at) WHERE status = 'pending';
+
+-- Single-quoted body (not dollar-quoted) so Liquibase's splitter stays correct.
+CREATE FUNCTION wc_notify_pending() RETURNS trigger
+LANGUAGE plpgsql
+AS 'BEGIN PERFORM pg_notify(''wc_wake'', ''''); RETURN NULL; END';
+
+CREATE TRIGGER sessions_notify_insert
+    AFTER INSERT ON sessions
+    FOR EACH ROW WHEN (NEW.status = 'pending')
+    EXECUTE FUNCTION wc_notify_pending();
+
+CREATE TRIGGER sessions_notify_requeue
+    AFTER UPDATE OF status ON sessions
+    FOR EACH ROW WHEN (NEW.status = 'pending' AND OLD.status IS DISTINCT FROM 'pending')
+    EXECUTE FUNCTION wc_notify_pending();
+--rollback DROP TRIGGER IF EXISTS sessions_notify_requeue ON sessions;
+--rollback DROP TRIGGER IF EXISTS sessions_notify_insert ON sessions;
+--rollback DROP FUNCTION IF EXISTS wc_notify_pending();
+--rollback DROP INDEX IF EXISTS sessions_pending_idx;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_worker_id_check;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_lease_parity;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS attempts;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS lease_expires_at;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS worker_id;

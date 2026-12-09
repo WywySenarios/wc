@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# End-to-end test of the Argo Events webhook -> Sensor -> Job path.
-# Local-only: run after `make k3s-up`, `make kubeconfig`, and `make k3s-argo-events`.
-# The Job runs busybox so no harness image, FUSE mount, or database is needed.
+# End-to-end test of the Postgres queue -> wake trigger -> KEDA -> Deployment path.
+# Local-only: run after `make k3s-up`, `make kubeconfig`, and `make k3s-keda`.
+# The harness is patched to `sleep` so KEDA scaling is observed without the model
+# or FUSE; the real claim path is covered by the Go unit tests.
 
 set -euo pipefail
 
@@ -10,34 +11,63 @@ cd "$repo_root"
 
 kubectl=./scripts/kubectl
 kustomize=kustomize
+k8s_flags=(--enable-alpha-plugins --enable-exec)
 namespace=wc
-bus=argo-events
-session="e2e-$(date +%s)"
-port=$(shuf -i 20000-40000 -n 1)
-pf_pid=
-pf_log=
+stamp=$(date +%s)
+ids=("e2e-$stamp-a" "e2e-$stamp-b" "e2e-$stamp-c" "e2e-$stamp-d" "e2e-$stamp-e")
+listener_log=
+listener_pid=
 
 fail() {
 	echo "e2e: $*" >&2
-	if [ -n "$pf_log" ] && [ -f "$pf_log" ]; then
-		cat "$pf_log" >&2 || true
+	if [ -n "$listener_log" ] && [ -f "$listener_log" ]; then
+		cat "$listener_log" >&2 || true
 	fi
 	exit 1
 }
 
 cleanup() {
-	if [ -n "$pf_pid" ]; then
-		kill "$pf_pid" >/dev/null 2>&1 || true
+	if [ -n "$listener_pid" ]; then
+		kill "$listener_pid" >/dev/null 2>&1 || true
 	fi
-	"$kubectl" -n "$namespace" delete job -l "wc-run-id=$session" \
-		--ignore-not-found >/dev/null 2>&1 || true
-	if [ -n "$pf_log" ]; then
-		rm -f "$pf_log"
+	if [ -n "$listener_log" ]; then
+		rm -f "$listener_log"
 	fi
+	for id in "${ids[@]}"; do
+		psql_q -c "DELETE FROM sessions WHERE id = '$id'" >/dev/null 2>&1 || true
+	done
+	# Restore the real harness command after the sleep patch. `command` was
+	# added out-of-band, so apply alone will not remove it.
+	"$kubectl" -n "$namespace" patch deploy wc-harness --type=json \
+		-p='[{"op":"remove","path":"/spec/template/spec/containers/0/command"}]' \
+		>/dev/null 2>&1 || true
+	"$kustomize" build "${k8s_flags[@]}" k8s 2>/dev/null |
+		"$kubectl" apply -f - >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
 
-command -v curl >/dev/null || fail "curl is required"
+# Run psql inside the database pod with the app role.
+psql_q() {
+	"$kubectl" -n "$namespace" exec -i deploy/wc-db -- sh -c '
+		PGPASSWORD="$DATABASE_APP_PASSWORD" exec stdbuf -oL -eL psql \
+			-h 127.0.0.1 -U "$DATABASE_APP_USERNAME" -d "$DATABASE_NAME" \
+			-v ON_ERROR_STOP=1 "$@"' sh "$@"
+}
+
+replicas() {
+	"$kubectl" -n "$namespace" get deploy wc-harness \
+		-o 'jsonpath={.status.replicas}' 2>/dev/null || echo 0
+}
+
+wait_replicas() {
+	local want=$1 timeout=$2
+	for _ in $(seq 1 "$timeout"); do
+		[ "$(replicas)" = "$want" ] && return 0
+		sleep 1
+	done
+	fail "replicas = $(replicas), want $want (waited ${timeout}s)"
+}
+
 command -v "$kustomize" >/dev/null || fail "kustomize is required"
 command -v ksops >/dev/null || fail "ksops is required"
 test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount"
@@ -46,99 +76,67 @@ test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount
 "$kubectl" apply -f k8s/namespace.yaml
 "$kubectl" apply -f k8s/prompt-configmap.yaml
 "$kubectl" apply -f k8s/pvc.yaml
+"$kustomize" build "${k8s_flags[@]}" k8s/secrets | "$kubectl" apply -f -
+"$kustomize" build "${k8s_flags[@]}" k8s | "$kubectl" apply -f -
+"$kubectl" -n "$namespace" rollout status deploy/wc-db --timeout=180s
+"$kubectl" -n "$namespace" rollout status deploy/wc-web --timeout=180s
 
-# Bring the bus up first. Otherwise the EventSource pod races it, restarts, and
-# a port-forward created before the restart points at the dead pod.
-"$kubectl" apply -f k8s/argo-events/eventbus.yaml
-"$kubectl" -n "$bus" wait --for=condition=Deployed eventbus/default --timeout=180s
-"$kubectl" -n "$bus" wait --for=condition=Configured eventbus/default --timeout=180s
+# The harness must not consume the rows KEDA is scaling on. `sleep` as PID 1
+# would ignore SIGTERM and hold the 960s grace period, so trap it explicitly.
+"$kubectl" -n "$namespace" patch deploy wc-harness --type=json -p='[
+	{"op":"add","path":"/spec/template/spec/containers/0/command","value":["sh","-c"]},
+	{"op":"add","path":"/spec/template/spec/containers/0/args","value":["trap '"'"'exit 0'"'"' TERM INT; while :; do sleep 1; done"]}
+]'
+"$kubectl" -n "$namespace" rollout status deploy/wc-harness --timeout=120s
+wait_replicas 1 90
 
-"$kustomize" build --enable-alpha-plugins --enable-exec k8s/secrets | "$kubectl" apply -f -
-"$kustomize" build --enable-alpha-plugins --enable-exec k8s/overlays/e2e | "$kubectl" apply -f -
+# LISTEN must receive a payload-free wake when a pending row is inserted.
+# psql only services notifications while it is executing something, so send a
+# keepalive query each second instead of leaving it blocked on stdin.
+listener_log=$(mktemp)
+(
+	printf 'LISTEN wc_wake;\n'
+	for _ in $(seq 1 15); do
+		sleep 1
+		printf 'SELECT 1;\n'
+	done
+) | psql_q >"$listener_log" 2>&1 &
+listener_pid=$!
+sleep 1
 
-# A rotated token only reaches the pod after the kubelet syncs the secret
-# volume; recreate the EventSource pod so it mounts the current value.
-for pod in $("$kubectl" -n "$bus" get pods -o name | grep eventsource || true); do
-	"$kubectl" -n "$bus" delete "$pod" --wait=false >/dev/null
-done
+psql_q -c "INSERT INTO sessions (id, status) VALUES ('${ids[0]}', 'pending')"
+wait_replicas 2 90
+sleep 2
+notify_line=$(grep 'Asynchronous notification "wc_wake"' "$listener_log" | head -n 1 || true)
+[ -n "$notify_line" ] || fail "no wc_wake notification on insert"
+if printf '%s' "$notify_line" | grep -q 'payload'; then
+	fail "notification carried a payload: $notify_line"
+fi
+if printf '%s' "$notify_line" | grep -q "${ids[0]}"; then
+	fail "notification leaked the session id"
+fi
 
-deploys=
-for _ in $(seq 1 60); do
-	deploys=$("$kubectl" -n "$bus" get deploy -o name | grep 'wc-run' || true)
-	[ "$(printf '%s\n' "$deploys" | grep -c 'wc-run' || true)" -ge 2 ] && break
-	sleep 1
-done
-[ -n "$deploys" ] || fail "no wc-run EventSource/Sensor deployments"
-for deploy in $deploys; do
-	"$kubectl" -n "$bus" rollout status "$deploy" --timeout=180s
-done
+# Duplicate hints must not multiply claims.
+psql_q -c "NOTIFY wc_wake; NOTIFY wc_wake;"
+sleep 3
+active=$(psql_q -tA -c "SELECT count(*) FROM sessions WHERE status = 'active' AND id LIKE 'e2e-$stamp-%'")
+[ "$active" = 0 ] || fail "duplicate wake produced $active active rows, want 0"
 
-# The webhook route is only active after the EventSource reaches the bus.
-ips=
-for _ in $(seq 1 60); do
-	ips=$("$kubectl" -n "$bus" get endpoints wc-run-eventsource-svc \
-		-o 'jsonpath={.subsets[*].addresses[*].ip}' 2>/dev/null || true)
-	[ -n "$ips" ] && break
-	sleep 1
-done
-[ -n "$ips" ] || fail "EventSource service has no endpoints"
+# N queued rows plus the warm receiver; the cap is 4.
+psql_q -c "INSERT INTO sessions (id, status) VALUES
+	('${ids[1]}', 'pending'),
+	('${ids[2]}', 'pending'),
+	('${ids[3]}', 'pending')"
+wait_replicas 4 90
 
-svc=$("$kubectl" -n "$bus" get svc -o name | grep 'wc-run' | head -n 1)
-[ -n "$svc" ] || fail "EventSource service not found"
+psql_q -c "INSERT INTO sessions (id, status) VALUES ('${ids[4]}', 'pending')"
+sleep 5
+[ "$(replicas)" = 4 ] || fail "replicas = $(replicas) above max 4"
 
-# The EventSource reads the bearer token from this secret; POST with the same value.
-token=$("$kubectl" -n "$bus" get secret wc-webhook-token \
-	-o 'jsonpath={.data.token}' | base64 -d)
-[ -n "$token" ] || fail "wc-webhook-token is missing"
+# Draining the queue returns to the single warm receiver.
+psql_q -c "UPDATE sessions
+	SET status = 'idle', inactive_since = now(), inactivity_reason = 'answer'
+	WHERE id LIKE 'e2e-$stamp-%'"
+wait_replicas 1 150
 
-pf_log=$(mktemp)
-"$kubectl" -n "$bus" port-forward "$svc" "$port:12000" >"$pf_log" 2>&1 &
-pf_pid=$!
-url="http://127.0.0.1:$port/wc-run"
-
-posted=0
-for _ in $(seq 1 30); do
-	if curl -fsS -o /dev/null -X POST \
-		-H "Authorization: Bearer $token" \
-		-H 'content-type: application/json' \
-		-d "{\"session_id\":\"$session\"}" "$url"; then
-		posted=1
-		break
-	fi
-	sleep 1
-done
-[ "$posted" = 1 ] || fail "webhook did not accept the event"
-
-job=
-for _ in $(seq 1 60); do
-	job=$("$kubectl" -n "$namespace" get jobs -l "wc-run-id=$session" -o name | head -n 1)
-	[ -n "$job" ] && break
-	sleep 2
-done
-[ -n "$job" ] || fail "no Job for $session"
-
-"$kubectl" -n "$namespace" wait --for=condition=Complete "$job" --timeout=180s
-args=$("$kubectl" -n "$namespace" get "$job" \
-	-o 'jsonpath={range .spec.template.spec.containers[0].args[*]}{@}{"\n"}{end}')
-found=0
-prev=
-while IFS= read -r arg; do
-	if [ "$prev" = "-session" ] && [ "$arg" = "$session" ]; then
-		found=1
-	fi
-	prev=$arg
-done <<<"$args"
-[ "$found" = 1 ] || fail "args = $(printf '%s ' $args), want -session $session"
-
-noauth=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
-	-H 'content-type: application/json' \
-	-d "{\"session_id\":\"$session-bad\"}" "$url")
-[ "$noauth" = 401 ] || fail "no-token status = $noauth, want 401"
-
-badauth=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
-	-H 'Authorization: Bearer wrong' \
-	-H 'content-type: application/json' \
-	-d "{\"session_id\":\"$session-bad\"}" "$url")
-[ "$badauth" = 401 ] || fail "bad-token status = $badauth, want 401"
-
-echo "e2e: ok (session $session)"
+echo "e2e: ok"

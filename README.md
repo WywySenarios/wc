@@ -19,7 +19,7 @@ make kubeconfig
 make k3s-run # http://127.0.0.1:4321
 ```
 
-`make k3s-run` installs Argo Events, builds all three images, applies the SOPS secrets, deploys the in-cluster Postgres (`db/k8s/`) and `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
+`make k3s-run` installs KEDA, builds all three images, applies the SOPS secrets, deploys the in-cluster Postgres (`db/k8s/`) and `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
 
 Database-only work: `make db` reapplies `db/k8s/` and `make db-reset` deletes the PVC to re-bootstrap.
 
@@ -32,13 +32,17 @@ rm ~/.kube/configs/wc
 
 ## Cluster secrets
 
-`wc-llm` (API key) and `wc-webhook-token` are committed SOPS-encrypted manifests
-in `k8s/secrets/wc.sops.yaml`; the `wc-db` database credentials are in
+`wc-llm` (API key) is a committed SOPS-encrypted manifest in
+`k8s/secrets/wc.sops.yaml`; the `wc-db` database credentials are in
 `k8s/secrets/db/wc-db.sops.yaml`. All are rendered through kustomize + ksops.
 Non-secret LLM settings live in `k8s/llm-configmap.yaml`.
 
 - Rotate: `make k8s-secrets-edit`
 - Apply only: `make k8s-secrets`
+
+## Limitations
+
+- Cancelling a run terminates its worker pod with SIGTERM. Cancellation is expected to be a common action, so this can cause pod churn and performance (latency) problems.
 
 ## Known Issues
 

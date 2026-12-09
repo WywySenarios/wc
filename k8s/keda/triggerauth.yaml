@@ -1,0 +1,19 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: wc-harness-db
+  namespace: wc
+spec:
+  secretTargetRef:
+    - parameter: port
+      name: wc-db
+      key: DATABASE_PORT
+    - parameter: dbName
+      name: wc-db
+      key: DATABASE_NAME
+    - parameter: userName
+      name: wc-db
+      key: DATABASE_APP_USERNAME
+    - parameter: password
+      name: wc-db
+      key: DATABASE_APP_PASSWORD

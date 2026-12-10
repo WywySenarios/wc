@@ -63,6 +63,7 @@ k3s-deploy: docker-image web-image db-image k3s-keda
 	$(MAKE) k8s-secrets
 	$(MAKE) db
 	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s | $(KUBECTL) apply -f -
+	$(KUBECTL) -n wc rollout restart deploy/wc-harness deploy/wc-web
 	$(KUBECTL) -n wc rollout status deploy/wc-harness --timeout=180s
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 

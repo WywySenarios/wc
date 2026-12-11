@@ -290,3 +290,21 @@ CREATE TRIGGER sessions_notify_requeue
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS attempts;
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS lease_expires_at;
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS worker_id;
+
+--changeset wc_migrator:chat-messages-1
+ALTER TABLE events DROP CONSTRAINT events_type_check;
+ALTER TABLE event_text DROP CONSTRAINT event_text_event_type_check;
+
+ALTER TABLE events
+    ADD CONSTRAINT events_type_check CHECK (type IN (
+        'user_message', 'assistant_delta', 'assistant_message',
+        'tool_call', 'tool_result', 'error', 'turn_end'));
+
+ALTER TABLE event_text
+    ADD CONSTRAINT event_text_event_type_check CHECK (event_type IN (
+        'user_message', 'assistant_delta', 'assistant_message'));
+
+--rollback ALTER TABLE event_text DROP CONSTRAINT event_text_event_type_check;
+--rollback ALTER TABLE events DROP CONSTRAINT events_type_check;
+--rollback ALTER TABLE event_text ADD CONSTRAINT event_text_event_type_check CHECK (event_type IN ('assistant_delta', 'assistant_message'));
+--rollback ALTER TABLE events ADD CONSTRAINT events_type_check CHECK (type IN ('assistant_delta', 'assistant_message', 'tool_call', 'tool_result', 'error', 'turn_end'));

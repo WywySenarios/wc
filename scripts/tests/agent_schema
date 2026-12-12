@@ -1,0 +1,76 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pydantic==2.14.4", "pyyaml==6.0.2"]
+# ///
+"""Validate the agent roster against the Pydantic schema.
+
+The schema is the only data validation. The Go and TypeScript readers trust this
+result and fail loudly on I/O errors instead of re-validating the fields.
+"""
+
+import os
+import sys
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+AGENTS_DIR = os.path.join(ROOT, "k8s", "agents")
+
+NAME = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+
+
+class Agent(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(pattern=NAME)
+    description: str = Field(min_length=1)
+
+
+class Roster(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    agents: list[Agent] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def unique_names(self):
+        names = [agent.name for agent in self.agents]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            raise ValueError(f"duplicate agent names: {', '.join(duplicates)}")
+        return self
+
+
+def main() -> int:
+    roster_path = os.path.join(AGENTS_DIR, "agents.yaml")
+    try:
+        with open(roster_path, encoding="utf-8") as handle:
+            raw = yaml.safe_load(handle)
+        roster = Roster.model_validate(raw)
+    except (OSError, yaml.YAMLError, ValidationError) as err:
+        print(f"{roster_path}: {err}", file=sys.stderr)
+        return 1
+
+    errors = []
+    referenced = set()
+    for agent in roster.agents:
+        prompt_name = f"{agent.name}.md"
+        referenced.add(prompt_name)
+        prompt_path = os.path.join(AGENTS_DIR, prompt_name)
+        if not os.path.isfile(prompt_path):
+            errors.append(f"{agent.name}: prompt {prompt_name!r} does not exist")
+
+    for name in sorted(os.listdir(AGENTS_DIR)):
+        if name.endswith(".md") and name not in referenced:
+            errors.append(f"orphan prompt {name!r} is not referenced by agents.yaml")
+
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    print(f"    ok: {len(roster.agents)} agents valid")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

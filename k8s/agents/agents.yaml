@@ -1,0 +1,5 @@
+agents:
+  - name: scribe
+    description: Writes and modifies code in the workspace.
+  - name: reviewer
+    description: Reviews code without modifying it.

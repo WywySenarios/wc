@@ -308,3 +308,25 @@ ALTER TABLE event_text
 --rollback ALTER TABLE events DROP CONSTRAINT events_type_check;
 --rollback ALTER TABLE event_text ADD CONSTRAINT event_text_event_type_check CHECK (event_type IN ('assistant_delta', 'assistant_message'));
 --rollback ALTER TABLE events ADD CONSTRAINT events_type_check CHECK (type IN ('assistant_delta', 'assistant_message', 'tool_call', 'tool_result', 'error', 'turn_end'));
+
+--changeset wc_migrator:sessions-agent-1
+-- Each session pins the agent chosen at creation.
+-- Existing rows and inserts that omit the column default to scribe.
+ALTER TABLE sessions
+    ADD COLUMN agent TEXT NOT NULL DEFAULT 'scribe'
+        CONSTRAINT sessions_agent_check CHECK (agent ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS agent;
+
+--changeset wc_migrator:event-turn-end-agent-1
+-- Add the agent to the turn-end event.
+ALTER TABLE event_turn_end
+    ADD COLUMN agent TEXT
+        CONSTRAINT event_turn_end_agent_check
+        CHECK (agent IS NULL OR agent ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+
+UPDATE event_turn_end te
+   SET agent = s.agent
+  FROM events e
+  JOIN sessions s ON s.id = e.session_id
+ WHERE te.event_id = e.id;
+--rollback ALTER TABLE event_turn_end DROP COLUMN IF EXISTS agent;

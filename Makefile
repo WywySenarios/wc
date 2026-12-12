@@ -13,13 +13,18 @@ REPO_NAME       := $(notdir $(CURDIR))
 KUBECONFIG_FILE := $(HOME)/.kube/configs/$(REPO_NAME)
 
 .DEFAULT_GOAL := no-goal
-.PHONY: no-goal check
+.PHONY: no-goal check schema
 
 no-goal:
 	@echo 'No target given. See README.md and CONTRIBUTING.md.'
 	@exit 1
 
-check:
+# This target is separate so that a separate CI agent with uv can run this suite.
+# Please also note that wc/ shall not run tests owned by child repositories.
+schema:
+	./scripts/tests/agent_schema
+
+check: schema
 	cd wc-harness && ./scripts/tests/gofmt
 	cd wc-harness && ./scripts/tests/lint
 	cd wc-harness && ./scripts/tests/go_test

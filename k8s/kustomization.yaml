@@ -5,6 +5,7 @@ resources:
   - pvc.yaml
   - prompt-configmap.yaml
   - llm-configmap.yaml
+  - agents
   - keda
   - harness
   - web

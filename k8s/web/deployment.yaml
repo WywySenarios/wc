@@ -76,6 +76,8 @@ spec:
               value: "0.0.0.0"
             - name: PORT
               value: "4321"
+            - name: WC_AGENTS_DIR
+              value: /home/wc/.config/wc/agents
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:
@@ -128,6 +130,12 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: agents
+              mountPath: /home/wc/.config/wc/agents
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: agents
+          configMap:
+            name: wc-agents

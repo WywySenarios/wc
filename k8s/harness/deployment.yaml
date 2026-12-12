@@ -34,6 +34,8 @@ spec:
             - jsonl
             - -prompt
             - /seed/PROMPT.md
+            - -agents-dir
+            - /home/wc/.config/wc/agents
             - -fuse-socket
             - /dev/wc/control/wc-fuse.sock
             - -fuse-project
@@ -79,6 +81,9 @@ spec:
             - name: prompt
               mountPath: /seed
               readOnly: true
+            - name: agents
+              mountPath: /home/wc/.config/wc/agents
+              readOnly: true
             - name: workspace
               mountPath: /workspace
             - name: tmp
@@ -95,6 +100,9 @@ spec:
         - name: prompt
           configMap:
             name: wc-prompt
+        - name: agents
+          configMap:
+            name: wc-agents
         - name: workspace
           persistentVolumeClaim:
             claimName: wc-workspace

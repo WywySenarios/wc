@@ -29,6 +29,7 @@
 | `db-reset`         | delete the Postgres PVC, then recreate and bootstrap the database    |
 | `docker-image`     | build `wc-harness:dev`                                               |
 | `web-image`        | build `wc-web:dev` from `wc-web/`                                    |
+| `web-dev-image`    | build `wc-web-dev:dev` with full devDependencies                     |
 | `k3s-up`           | start the k3s container                                              |
 | `kubeconfig`       | write `~/.kube/configs/wc`                                           |
 | `k3s-keda`         | install KEDA                                                         |
@@ -36,6 +37,9 @@
 | `k8s-secrets-edit` | edit or rotate the SOPS secrets                                      |
 | `k3s-deploy`       | import images, install KEDA, apply secrets, `db/k8s/`, `k8s/`        |
 | `k3s-run`          | build/deploy everything and serve `wc-web` on `127.0.0.1:4321`       |
+| `web-dev`          | serve `wc-web` with Astro dev + HMR from host `wc-web/src/`          |
+| `web-dev-logs`     | follow the dev pod logs                                              |
+| `web-dev-down`     | restore the built `wc-web` Deployment and delete the source PV/PVC   |
 | `k3s-e2e`          | prove the wake trigger, duplicate-hint idempotency, and KEDA scaling |
 | `k3s-web-logs`     | follow the web Deployment logs                                       |
 | `k3s-down`         | remove the k3s container and data volume                             |

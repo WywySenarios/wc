@@ -4,7 +4,7 @@ KEDA_CHART_VERSION ?= 2.21.1
 KUSTOMIZE         ?= kustomize
 KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
 
-.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy k3s-run k3s-e2e k3s-down web-logs
+.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy k3s-run k3s-e2e k3s-down k3s-web-logs web-dev web-dev-logs web-dev-down
 
 k3s-up:
 	@if docker inspect $(K3S_NAME) >/dev/null 2>&1; then \
@@ -14,6 +14,7 @@ k3s-up:
 			-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 			-v $(K3S_DATA):/var/lib/rancher/k3s \
 			--mount type=bind,src=/dev/wc,dst=/dev/wc,bind-propagation=rshared \
+			--mount type=bind,src=$(CURDIR)/wc-web,dst=/src/wc-web \
 			-p 127.0.0.1:6443:6443 \
 			$(K3S_IMAGE) server --disable=traefik --disable=servicelb --node-name wc-k3s; \
 	fi
@@ -74,6 +75,27 @@ k3s-run: k3s-deploy
 
 k3s-web-logs:
 	$(KUBECTL) -n wc logs -f deploy/wc-web
+
+# Astro dev server with host sources over a PVC
+web-dev: k3s-up kubeconfig web-dev-image
+	@docker exec $(K3S_NAME) test -d /src/wc-web || { \
+		echo "web-dev: $(K3S_NAME) has no /src/wc-web mount; recreate it with 'docker rm -f $(K3S_NAME) && make k3s-up'" >&2; \
+		exit 1; \
+	}
+	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
+	docker save $(WEB_DEV_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/web-dev | $(KUBECTL) apply -f -
+	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
+	$(KUBECTL) -n wc port-forward svc/wc-web 4321:4321
+
+web-dev-logs:
+	$(KUBECTL) -n wc logs -f deploy/wc-web
+
+web-dev-down:
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/web | $(KUBECTL) apply -f -
+	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
+	$(KUBECTL) -n wc delete pvc wc-web-src --ignore-not-found
+	-$(KUBECTL) delete pv wc-web-src --ignore-not-found
 
 k3s-e2e: k3s-up kubeconfig k3s-deploy
 	./scripts/tests/e2e

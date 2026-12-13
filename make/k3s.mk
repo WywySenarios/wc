@@ -4,7 +4,7 @@ KEDA_CHART_VERSION ?= 2.21.1
 KUSTOMIZE         ?= kustomize
 KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
 
-.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy k3s-run k3s-e2e k3s-down k3s-web-logs web-dev web-dev-logs web-dev-down
+.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy web k3s-e2e k3s-down k3s-web-logs web-dev web-dev-logs web-dev-down
 
 k3s-up:
 	@if docker inspect $(K3S_NAME) >/dev/null 2>&1; then \
@@ -68,9 +68,7 @@ k3s-deploy: schema docker-image web-image db-image k3s-keda
 	$(KUBECTL) -n wc rollout status deploy/wc-harness --timeout=180s
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 
-k3s-run: k3s-deploy
-	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
-	@echo "==> wc-web: http://127.0.0.1:4321"
+web: k3s-deploy
 	$(KUBECTL) -n wc port-forward svc/wc-web 4321:4321
 
 k3s-web-logs:

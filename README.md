@@ -16,10 +16,10 @@ Runs a coding agent in a container against a workspace. @TODO configureable work
 ```sh
 make k3s-up
 make kubeconfig
-make k3s-run # http://127.0.0.1:4321
+make web
 ```
 
-`make k3s-run` installs KEDA, builds all three images, applies the SOPS secrets, deploys the in-cluster Postgres (`db/k8s/`) and `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
+`make web` installs KEDA, builds all three images, applies the SOPS secrets, deploys the in-cluster Postgres (`db/k8s/`) and `k8s/`, runs the `db-migrate` initContainer, and serves the web UI.
 
 Database-only work: `make db` reapplies `db/k8s/` and `make db-reset` deletes the PVC to re-bootstrap.
 

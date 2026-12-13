@@ -36,7 +36,7 @@
 | `k8s-secrets`      | render and apply the SOPS secrets                                    |
 | `k8s-secrets-edit` | edit or rotate the SOPS secrets                                      |
 | `k3s-deploy`       | import images, install KEDA, apply secrets, `db/k8s/`, `k8s/`        |
-| `k3s-run`          | build/deploy everything and serve `wc-web` on `127.0.0.1:4321`       |
+| `web`              | build/deploy everything and serve `wc-web` on `127.0.0.1:4321`       |
 | `web-dev`          | serve `wc-web` with Astro dev + HMR from host `wc-web/src/`          |
 | `web-dev-logs`     | follow the dev pod logs                                              |
 | `web-dev-down`     | restore the built `wc-web` Deployment and delete the source PV/PVC   |

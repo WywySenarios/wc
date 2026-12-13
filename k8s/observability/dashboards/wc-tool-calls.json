@@ -1,0 +1,107 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Tool calls (last 5m)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(wc_calls_total{span_name=\"tool.exec\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Tool error ratio (last 5m)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1 },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(wc_calls_total{span_name=\"tool.exec\",status_code=\"STATUS_CODE_ERROR\"}[5m])) / clamp_min(sum(rate(wc_calls_total{span_name=\"tool.exec\"}[5m])), 1e-9)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Calls/sec by tool",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (tool_name) (rate(wc_calls_total{span_name=\"tool.exec\"}[5m]))",
+          "legendFormat": "{{tool_name}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 duration by tool",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, tool_name) (rate(wc_duration_milliseconds_bucket{span_name=\"tool.exec\"}[5m])))",
+          "legendFormat": "{{tool_name}}"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Top tools (last 1h)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (tool_name) (increase(wc_calls_total{span_name=\"tool.exec\"}[1h]))",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true },
+            "renameByName": { "tool_name": "tool", "Value": "calls" }
+          }
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["wc", "observer"],
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "browser",
+  "title": "wc Tool Calls",
+  "uid": "wc-tool-calls",
+  "version": 1
+}

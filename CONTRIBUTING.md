@@ -20,6 +20,16 @@ To teardown:
 make k3s-down
 ```
 
+### Grafana login
+
+Username `admin`.
+
+To fetch the password:
+
+```sh
+./scripts/kubectl -n observability get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
 ## Manual Testing
 
 Refer to [the makefile README.](make/README.md)

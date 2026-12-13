@@ -1,6 +1,9 @@
 KEDA_NAMESPACE     ?= keda
 KEDA_CHART_VERSION ?= 2.21.1
 
+OTEL_HTTP_HOST_PORT ?= 4318
+OTEL_HTTP_NODEPORT  ?= 30418
+
 KUSTOMIZE         ?= kustomize
 KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
 
@@ -16,6 +19,7 @@ k3s-up:
 			--mount type=bind,src=/dev/wc,dst=/dev/wc,bind-propagation=rshared \
 			--mount type=bind,src=$(CURDIR)/wc-web,dst=/src/wc-web \
 			-p 127.0.0.1:6443:6443 \
+			-p 127.0.0.1:$(OTEL_HTTP_HOST_PORT):$(OTEL_HTTP_NODEPORT) \
 			$(K3S_IMAGE) server --disable=traefik --disable=servicelb --node-name wc-k3s; \
 	fi
 
@@ -57,7 +61,7 @@ k8s-secrets-edit: k8s-tools
 	sops k8s/secrets/wc.sops.yaml
 	sops k8s/secrets/db/wc-db.sops.yaml
 
-k3s-deploy: schema docker-image web-image db-image k3s-keda
+k3s-deploy: schema docker-image web-image db-image k3s-keda k3s-observability
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUBECTL) apply -f k8s/namespace.yaml

@@ -77,6 +77,12 @@ spec:
                 secretKeyRef:
                   name: wc-db
                   key: DATABASE_APP_PASSWORD
+            # OTLP collector in the observability namespace. If it is
+            # unreachable, wc-log falls back to /tmp/wc-logs without blocking.
+            - name: WC_OTEL_ENDPOINT
+              value: http://otel-collector.observability.svc.cluster.local:4318
+            - name: WC_LOG_DIR
+              value: /tmp/wc-logs
           volumeMounts:
             - name: prompt
               mountPath: /seed

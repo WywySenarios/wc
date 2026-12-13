@@ -36,4 +36,5 @@ check: schema
 
 include make/db.mk
 include make/docker.mk
+include make/observability.mk
 include make/k3s.mk

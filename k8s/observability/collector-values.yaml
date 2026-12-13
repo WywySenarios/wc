@@ -1,0 +1,100 @@
+# OpenTelemetry Collector: the ingest point for the harness and the host-side FUSE daemon.
+# Traces fan out to Tempo and to the spanmetrics connector, whose derived metrics are scraped by Prometheus.
+# Logs go to Loki over its native OTLP endpoint, which preserves trace_id/span_id.
+fullnameOverride: otel-collector
+mode: deployment
+replicaCount: 1
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+service:
+  # NodePort so the host FUSE daemon can reach the collector through the k3s container's published port (see make/k3s.mk).
+  # In-cluster clients keep using the ClusterIP and the normal service ports.
+  type: NodePort
+
+ports:
+  otlp:
+    enabled: true
+    containerPort: 4317
+    servicePort: 4317
+    nodePort: 30317
+  otlp-http:
+    enabled: true
+    containerPort: 4318
+    servicePort: 4318
+    nodePort: 30418
+  # spanmetrics -> Prometheus exporter.
+  metrics:
+    enabled: true
+    containerPort: 8889
+    servicePort: 8889
+    nodePort: 30889
+  # Only OTLP is used. Keep the default Jaeger/Zipkin listeners closed.
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+config:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+  processors:
+    batch: {}
+
+  connectors:
+    span_metrics:
+      namespace: wc
+      dimensions:
+        - name: tool.name
+        - name: session.id
+      histogram:
+        explicit:
+          buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2s, 5s, 10s]
+      aggregation_cardinality_limit: 1000
+      metrics_flush_interval: 15s
+
+  exporters:
+    otlp_grpc/tempo:
+      endpoint: tempo.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+    otlp_http/loki:
+      endpoint: http://loki.observability.svc.cluster.local:3100/otlp
+    prometheus:
+      endpoint: 0.0.0.0:8889
+      resource_to_telemetry_conversion:
+        enabled: false
+
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [batch]
+        exporters: [otlp_grpc/tempo, span_metrics]
+      metrics:
+        receivers: [span_metrics]
+        processors: [batch]
+        exporters: [prometheus]
+      logs:
+        receivers: [otlp]
+        processors: [batch]
+        exporters: [otlp_http/loki]

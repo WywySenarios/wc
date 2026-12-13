@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+
+generatorOptions:
+  # Grafana's dashboard sidecar watches the ConfigMap by label
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: wc-tool-calls-dashboard
+    files:
+      - wc-tool-calls.json
+    options:
+      labels:
+        grafana_dashboard: "1"

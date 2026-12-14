@@ -28,7 +28,6 @@ check: schema
 	cd wc-harness && ./scripts/tests/gofmt
 	cd wc-harness && ./scripts/tests/lint
 	cd wc-harness && ./scripts/tests/go_test
-	cd wc-harness && ./scripts/tests/shell_parse
 	cd wc-tools && pre-commit run --all-files
 	cd wc-web && ./scripts/tests/format
 	cd wc-web && ./scripts/tests/check

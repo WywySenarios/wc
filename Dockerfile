@@ -1,5 +1,7 @@
 FROM golang:1.27-alpine AS build
 
+RUN apk add --no-cache git
+
 # Sources come from named build contexts so the unrelated sibling repositories
 # stay out of the build and each repository keeps its own .dockerignore:
 #   docker build --build-context harness=wc-harness --build-context wctools=wc-tools -t wc-harness:dev .

@@ -60,6 +60,7 @@ k8s-secrets: k8s-tools
 k8s-secrets-edit: k8s-tools
 	sops k8s/secrets/wc.sops.yaml
 	sops k8s/secrets/db/wc-db.sops.yaml
+	sops k8s/secrets/mcp/wc-mcp.sops.yaml
 
 k3s-deploy: schema docker-image web-image db-image k3s-keda k3s-observability
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s

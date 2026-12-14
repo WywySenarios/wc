@@ -6,6 +6,7 @@ resources:
   - prompt-configmap.yaml
   - llm-configmap.yaml
   - agents
+  - mcp
   - keda
   - harness
   - web

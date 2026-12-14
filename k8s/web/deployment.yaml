@@ -78,6 +78,8 @@ spec:
               value: "4321"
             - name: WC_AGENTS_DIR
               value: /home/wc/.config/wc/agents
+            - name: WC_MCP_CONFIG
+              value: /home/wc/.config/wc/mcp/servers.yaml
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:
@@ -133,9 +135,15 @@ spec:
             - name: agents
               mountPath: /home/wc/.config/wc/agents
               readOnly: true
+            - name: mcp
+              mountPath: /home/wc/.config/wc/mcp
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
         - name: agents
           configMap:
             name: wc-agents
+        - name: mcp
+          configMap:
+            name: wc-mcp

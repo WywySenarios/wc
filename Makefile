@@ -23,6 +23,7 @@ no-goal:
 # Please also note that wc/ shall not run tests owned by child repositories.
 schema:
 	./scripts/tests/agent_schema
+	./scripts/tests/mcp_schema
 
 check: schema
 	cd wc-harness && ./scripts/tests/gofmt

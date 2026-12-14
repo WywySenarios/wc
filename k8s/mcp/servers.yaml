@@ -1,0 +1,14 @@
+servers:
+  - name: argocd
+    url: https://argocd-mcp-dev.ericzhu.me/mcp
+    token_env: ARGOCD_MCP_TOKEN
+    timeout_seconds: 120
+  - name: jenkins
+    url: https://jenkins-dev.ericzhu.me/mcp-server/mcp
+    token_env: JENKINS_MCP_AUTH
+    auth: raw
+    timeout_seconds: 120
+  - name: wywy-docs
+    url: http://dev:2530/sse
+    transport: sse
+    timeout_seconds: 120

@@ -36,6 +36,8 @@ spec:
             - /seed/PROMPT.md
             - -agents-dir
             - /home/wc/.config/wc/agents
+            - -mcp-config
+            - /home/wc/.config/wc/mcp/servers.yaml
             - -fuse-socket
             - /dev/wc/control/wc-fuse.sock
             - -fuse-project
@@ -46,6 +48,9 @@ spec:
                 name: wc-llm
             - configMapRef:
                 name: wc-llm-config
+            - secretRef:
+                name: wc-mcp-tokens
+                optional: true
           env:
             # Identity, not session id: one pod runs many sessions.
             - name: POD_NAME
@@ -90,6 +95,9 @@ spec:
             - name: agents
               mountPath: /home/wc/.config/wc/agents
               readOnly: true
+            - name: mcp
+              mountPath: /home/wc/.config/wc/mcp
+              readOnly: true
             - name: workspace
               mountPath: /workspace
             - name: tmp
@@ -109,6 +117,9 @@ spec:
         - name: agents
           configMap:
             name: wc-agents
+        - name: mcp
+          configMap:
+            name: wc-mcp
         - name: workspace
           persistentVolumeClaim:
             claimName: wc-workspace

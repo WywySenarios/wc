@@ -330,3 +330,24 @@ UPDATE event_turn_end te
   JOIN sessions s ON s.id = e.session_id
  WHERE te.event_id = e.id;
 --rollback ALTER TABLE event_turn_end DROP COLUMN IF EXISTS agent;
+
+--changeset wc_migrator:mcp-status-1
+-- Per-session MCP discovery outcome. The harness upserts one row per server
+-- per turn; the dashboard reads the latest row per server.
+CREATE TABLE session_mcp (
+    session_id  TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    server      TEXT NOT NULL,
+    url         TEXT NOT NULL,
+    transport   TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('connected', 'failed')),
+    tool_count  INTEGER NOT NULL DEFAULT 0 CHECK (tool_count >= 0),
+    tools       JSONB NOT NULL DEFAULT '[]',
+    error       TEXT NOT NULL DEFAULT '',
+    duration_ms BIGINT NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (session_id, server)
+);
+
+CREATE INDEX session_mcp_server_updated_idx ON session_mcp (server, updated_at DESC);
+GRANT SELECT, INSERT, UPDATE, DELETE ON session_mcp TO wc_app;
+--rollback DROP TABLE IF EXISTS session_mcp;

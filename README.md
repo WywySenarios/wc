@@ -40,6 +40,19 @@ Non-secret LLM settings live in `k8s/llm-configmap.yaml`.
 - Rotate: `make k8s-secrets-edit`
 - Apply only: `make k8s-secrets`
 
+## MCP servers
+
+MCP servers shall be listed in `k8s/mcp/servers.yaml`.
+The harness connects per session and fails closed: a server it cannot reach
+crashes the harness pod, while the web UI stays up.
+
+Each discovery is recorded in `session_mcp`. The web UI shows the latest status
+at `/mcp` and on each session page, including the connection error.
+
+Authentication tokens shall be located in the `wc-mcp-tokens` secret.
+
+You can refresh the secrets for local development with `make k8s-secrets`.
+
 ## Limitations
 
 - Cancelling a run terminates its worker pod with SIGTERM. Cancellation is expected to be a common action, so this can cause pod churn and performance (latency) problems.

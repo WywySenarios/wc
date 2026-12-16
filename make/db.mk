@@ -8,8 +8,8 @@ DB_PORT         ?= 5432
 .PHONY: db db-import db-image db-stop db-reset
 
 db: k8s-tools db-import
-	$(KUBECTL) apply -f k8s/namespace.yaml
-	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/secrets/db | $(KUBECTL) apply -f -
+	$(KUBECTL) apply -f k8s/base/namespace.yaml
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev/secrets/db | $(KUBECTL) apply -f -
 	$(KUSTOMIZE) build db | $(KUBECTL) apply -f -
 	$(KUBECTL) -n $(DB_NAMESPACE) rollout status deploy/wc-db --timeout=180s
 	@echo "==> db: ready at $(DB_SERVICE).$(DB_NAMESPACE).svc:$(DB_PORT)"

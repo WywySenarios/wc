@@ -7,7 +7,17 @@ configMapGenerator:
       - agents.yaml
       - _shared-coding.md
       - _shared-bash.md
+      - adversary.md
+      - architect.md
+      - code-reviewer.md
+      - cycle.md
+      - green.md
+      - plan-adversary.md
+      - red.md
+      - refactor.md
       - scribe.md
       - reviewer.md
+      - strategist.md
+      - test-editor.md
     options:
       disableNameSuffixHash: true

@@ -25,7 +25,7 @@ spec:
         fsGroup: 10001
       containers:
         - name: wc-harness
-          image: wc-harness:dev
+          image: wc-harness
           imagePullPolicy: IfNotPresent
           args:
             - -tools
@@ -59,6 +59,8 @@ spec:
                   fieldPath: metadata.name
             - name: XDG_CONFIG_HOME
               value: /home/wc/.config
+            - name: WC_CONFIG_DIR
+              value: /home/wc/.config/wc
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:
@@ -97,6 +99,9 @@ spec:
             - name: agents
               mountPath: /home/wc/.config/wc/agents
               readOnly: true
+            - name: wc-formatters
+              mountPath: /home/wc/.config/wc/formatters
+              readOnly: true
             - name: mcp
               mountPath: /home/wc/.config/wc/mcp
               readOnly: true
@@ -120,6 +125,9 @@ spec:
         - name: agents
           configMap:
             name: wc-agents
+        - name: wc-formatters
+          configMap:
+            name: wc-formatters
         - name: mcp
           configMap:
             name: wc-mcp

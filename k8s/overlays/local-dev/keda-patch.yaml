@@ -1,0 +1,17 @@
+# Local-dev only: KEDA runs in another namespace, so the short wc-db name
+# does not resolve; the in-cluster Postgres does not use TLS.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: wc-harness
+  namespace: wc
+spec:
+  triggers:
+    - type: postgresql
+      authenticationRef:
+        name: wc-harness-db
+      metadata:
+        host: wc-db.wc.svc
+        sslmode: disable
+        query: SELECT (count(*) + 1)::int FROM sessions WHERE status IN ('pending','active')
+        targetQueryValue: "1"

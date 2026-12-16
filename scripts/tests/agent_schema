@@ -17,7 +17,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-AGENTS_DIR = os.path.join(ROOT, "k8s", "agents")
+AGENTS_DIR = os.path.join(ROOT, "k8s", "base", "agents")
 
 NAME = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 PROMPT_FILE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*\.md$")

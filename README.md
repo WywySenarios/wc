@@ -20,9 +20,9 @@ make k3s-deploy
 make web-pf
 ```
 
-`make k3s-deploy` installs KEDA, builds all three images, applies the SOPS secrets, deploys the in-cluster Postgres (`db/k8s/`) and `k8s/`, and runs the `db-migrate` initContainer. `make web-pf` serves the web UI on `127.0.0.1:4321`.
+`make k3s-deploy` installs KEDA, builds all three images, applies the local-dev SOPS secrets, deploys the in-cluster Postgres (`k8s/overlays/local-dev/db/` via `db/`) and the local-dev overlay (`k8s/overlays/local-dev/`), and runs the `db-migrate` initContainer. `make web-pf` serves the web UI on `127.0.0.1:4321`.
 
-Database-only work: `make db` reapplies `db/k8s/` and `make db-reset` deletes the PVC to re-bootstrap.
+Database-only work: `make db` reapplies the local-dev Postgres manifests and `make db-reset` deletes the PVC to re-bootstrap.
 
 Teardown:
 
@@ -31,19 +31,18 @@ make k3s-down
 rm ~/.kube/configs/wc
 ```
 
-## Cluster secrets
+## Manifests
 
-`wc-llm` (API key) is a committed SOPS-encrypted manifest in
-`k8s/secrets/wc.sops.yaml`; the `wc-db` database credentials are in
-`k8s/secrets/db/wc-db.sops.yaml`. All are rendered through kustomize + ksops.
-Non-secret LLM settings live in `k8s/llm-configmap.yaml`.
+`k8s/base/` holds most deployment information.
+A real deploy overlay shall supply image tags/digests, DB host/SSL settings, and any additional secrets.
 
-- Rotate: `make k8s-secrets-edit`
-- Apply only: `make k8s-secrets`
+`k8s/overlays/local-dev/` holds everything local k3s needs that a real deployment would supposedly provide: `:dev` image tags, local DB host/SSL settings, in-cluster Postgres, hot reload, local SOPS secrets, etc.
+`make k3s-deploy`, `make k8s-secrets`, `make db`, and `make web-dev` target
+paths under this overlay.
 
 ## MCP servers
 
-MCP servers shall be listed in `k8s/mcp/servers.yaml`.
+MCP servers shall be listed in `k8s/base/mcp/servers.yaml`.
 The harness connects per session and fails closed: a server it cannot reach
 crashes the harness pod, while the web UI stays up.
 

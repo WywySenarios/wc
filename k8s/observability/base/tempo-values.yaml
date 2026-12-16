@@ -1,0 +1,3 @@
+# Tempo receives traces from the collector.
+tempo:
+  reportingEnabled: false

@@ -7,7 +7,6 @@ persistence:
     - ReadWriteOnce
 
 tempo:
-  reportingEnabled: false
   storage:
     trace:
       backend: local

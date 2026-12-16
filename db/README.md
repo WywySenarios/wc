@@ -6,13 +6,13 @@ Liquibase runner and superuser bootstrap for the `wc` database.
 
 ## Local database
 
-`make db` applies `db/k8s/` to the local k3s cluster: a `postgres:18`
+`make db` applies `k8s/overlays/local-dev/db/` (through the `db/` kustomization) to the local k3s cluster: a `postgres:18`
 Deployment backed by the `wc-db-data` PVC, with `bootstrap.sh` mounted as a
 ConfigMap at `/docker-entrypoint-initdb.d/`. Run `make k3s-up` and
 `make kubeconfig` first. Postgres 18 keeps its data under `/var/lib/postgresql`
 (not `/var/lib/postgresql/data`).
 
-The `wc-db` Secret is SOPS-encrypted in `k8s/secrets/db/wc-db.sops.yaml` and
+The `wc-db` Secret is SOPS-encrypted in `k8s/overlays/local-dev/secrets/db/wc-db.sops.yaml` and
 rendered with ksops by `make k8s-secrets` (full flow) or `make db` (DB only).
 In-cluster consumers read `DATABASE_HOST` (`wc-db`), `DATABASE_PORT`, and
 `DATABASE_NAME` from that Secret.

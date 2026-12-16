@@ -55,20 +55,20 @@ k8s-tools:
 	@command -v sops >/dev/null || { echo "k8s-tools: sops is required" >&2; exit 1; }
 
 k8s-secrets: k8s-tools
-	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/secrets | $(KUBECTL) apply -f -
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev/secrets | $(KUBECTL) apply -f -
 
 k8s-secrets-edit: k8s-tools
-	sops k8s/secrets/wc.sops.yaml
-	sops k8s/secrets/db/wc-db.sops.yaml
-	sops k8s/secrets/mcp/wc-mcp.sops.yaml
+	sops k8s/overlays/local-dev/secrets/wc.sops.yaml
+	sops k8s/overlays/local-dev/secrets/db/wc-db.sops.yaml
+	sops k8s/overlays/local-dev/secrets/mcp/wc-mcp.sops.yaml
 
 k3s-deploy: schema docker-image web-image db-image k3s-keda k3s-observability
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
-	$(KUBECTL) apply -f k8s/namespace.yaml
+	$(KUBECTL) apply -f k8s/base/namespace.yaml
 	$(MAKE) k8s-secrets
 	$(MAKE) db
-	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s | $(KUBECTL) apply -f -
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev | $(KUBECTL) apply -f -
 	$(KUBECTL) -n wc rollout restart deploy/wc-harness deploy/wc-web
 	$(KUBECTL) -n wc rollout status deploy/wc-harness --timeout=180s
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
@@ -87,7 +87,7 @@ web-dev: k3s-up kubeconfig web-dev-image
 	}
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(WEB_DEV_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
-	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/web-dev | $(KUBECTL) apply -f -
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev/web-dev | $(KUBECTL) apply -f -
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 
 web-dev-pf:
@@ -97,7 +97,7 @@ web-dev-logs:
 	$(KUBECTL) -n wc logs -f deploy/wc-web
 
 web-dev-down:
-	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/web | $(KUBECTL) apply -f -
+	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev | $(KUBECTL) apply -f -
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 	$(KUBECTL) -n wc delete pvc wc-web-src --ignore-not-found
 	-$(KUBECTL) delete pv wc-web-src --ignore-not-found

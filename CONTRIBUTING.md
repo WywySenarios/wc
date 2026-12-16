@@ -6,7 +6,7 @@ See the `wc-fuse` repo-docs for installation.
 
 ## Development Quickstart
 
-This differs from prod by allowing hot-reload through watching this checkout's wc-web submodule.
+This differs from prod by running the local-dev overlay (`k8s/overlays/local-dev/`) and allowing hot-reload through watching this checkout's wc-web submodule (`k8s/overlays/local-dev/web-dev/`).
 
 ```sh
 make k3s-up

@@ -2,14 +2,11 @@
 deploymentMode: SingleBinary
 
 loki:
-  auth_enabled: false
   commonConfig:
     replication_factor: 1
   storage:
     type: filesystem
   useTestSchema: true
-  limits_config:
-    allow_structured_metadata: true
   resources:
     limits:
       cpu: 500m

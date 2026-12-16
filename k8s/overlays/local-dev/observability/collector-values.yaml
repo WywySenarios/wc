@@ -1,0 +1,20 @@
+# Local k3s: expose OTLP and spanmetrics on deterministic NodePorts so the host
+# FUSE daemon can reach the collector through the published k3s container port
+# (see make/k3s.mk). In-cluster clients keep using the ClusterIP and normal ports.
+service:
+  type: NodePort
+ports:
+  otlp:
+    nodePort: 30317
+  otlp-http:
+    nodePort: 30418
+  metrics:
+    nodePort: 30889
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi

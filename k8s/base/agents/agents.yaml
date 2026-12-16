@@ -1,0 +1,72 @@
+agents:
+  - name: scribe
+    description: General-purpose assistant that performs any edit the user requests — code, config, docs, scripts, or anything else. Not constrained by TDD. Produces lightweight quick-plans only when the user asks for a plan. Cannot be invoked by other agents.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - scribe.md
+  - name: reviewer
+    description: Reviews code without modifying it.
+    prompt:
+      - _shared-coding.md
+      - reviewer.md
+  - name: adversary
+    description: Adversarial agent that stress-tests existing code, design documents, and plan outcomes by statically finding flaws, proving failures, and scoring health against a severity-weighted rubric. Invoked by the user or the high-level-review command for code/design review, and by the cycle agent for plan-outcome review after a plan is exhausted. For plan stress-testing, use plan-adversary instead.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - adversary.md
+  - name: architect
+    description: Create structured implementation plans with YAML frontmatter, cycle descriptions, risks, and architectural considerations. Uses the cook skill to interview the user before writing.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - architect.md
+  - name: code-reviewer
+    description: Diff-only code reviewer that judges a change set from an external maintainer's lens without the plan. Harsh on dependency changes, strict about comments and test assertions, and intolerant of anti-patterns. Invoked by the cycle agent after TDD plan completion, or manually for any standalone diff. For plan review use plan-adversary; for whole-codebase or plan-outcome audits use adversary.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - code-reviewer.md
+  - name: cycle
+    description: Orchestrate full TDD cycles by executing plan items through Red → Green → Refactor phases using subagents, then run adversarial plan-outcome validation when the plan is exhausted. Reports progress and stops when the plan is exhausted.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - cycle.md
+  - name: green
+    description: Write minimal production code to pass failing tests during the GREEN phase of TDD. May NOT modify test files.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - green.md
+  - name: plan-adversary
+    description: Adversarial agent that stress-tests implementation plans by statically finding flaws, proving existing code fails, and scoring plan health against a severity-weighted rubric. Invoked by the architect and strategist as a final validation gate before a plan is declared ready.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - plan-adversary.md
+  - name: red
+    description: Write failing tests that define the specification during the RED phase of TDD.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - red.md
+  - name: refactor
+    description: Clean up production code without changing behaviour during the REFACTOR phase of TDD. May NOT modify test files.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - refactor.md
+  - name: strategist
+    description: Create scoped migration plans, policy decisions, and cross-cutting configuration changes. Interviews the user, researches the landscape, then produces a plan at the depth the change warrants, with a Target State, Non-Goals, validation, and rollback. Uses plan-adversary as a bounded correctness gate, not a scope generator.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - strategist.md
+  - name: test-editor
+    description: Respond to test edit requests during TDD cycles. Edits existing test files only. Invoked by Cycle orchestrator.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - test-editor.md

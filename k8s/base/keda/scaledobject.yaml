@@ -19,9 +19,8 @@ spec:
       authenticationRef:
         name: wc-harness-db
       metadata:
-        # KEDA runs in another namespace, so the short wc-db name does not resolve.
-        host: wc-db.wc.svc
-        sslmode: disable
+        # host and sslmode are supplied by the deploy overlay; local-dev sets
+        # them for the in-cluster wc-db Service.
         # One row per queued or running session, plus the warm receiver.
         query: SELECT (count(*) + 1)::int FROM sessions WHERE status IN ('pending','active')
         targetQueryValue: "1"

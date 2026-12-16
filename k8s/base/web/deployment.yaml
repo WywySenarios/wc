@@ -24,7 +24,7 @@ spec:
         fsGroup: 10001
       initContainers:
         - name: db-migrate
-          image: wc-db-migrate:dev
+          image: wc-db-migrate
           imagePullPolicy: IfNotPresent
           args: ["migrate"]
           workingDir: /tmp
@@ -66,7 +66,7 @@ spec:
               drop: ["ALL"]
       containers:
         - name: wc-web
-          image: wc-web:dev
+          image: wc-web
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

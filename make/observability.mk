@@ -1,5 +1,7 @@
-OBS_NAMESPACE ?= observability
-OBS_VALUES    ?= k8s/observability
+OBS_NAMESPACE    ?= observability
+OBS_BASE_VALUES  ?= k8s/observability/base
+OBS_LOCAL_VALUES ?= k8s/overlays/local-dev/observability
+OBS_DASHBOARDS   ?= k8s/observability/dashboards
 
 OTEL_COLLECTOR_VERSION ?= 0.184.3
 TEMPO_VERSION          ?= 1.24.4
@@ -19,33 +21,38 @@ k3s-observability:
 		--kubeconfig $(KUBECONFIG_FILE) \
 		--namespace $(OBS_NAMESPACE) --create-namespace \
 		--version $(LOKI_VERSION) \
-		-f $(OBS_VALUES)/loki-values.yaml \
+		-f $(OBS_BASE_VALUES)/loki-values.yaml \
+		-f $(OBS_LOCAL_VALUES)/loki-values.yaml \
 		--wait --timeout 5m
 	helm upgrade --install tempo grafana/tempo \
 		--kubeconfig $(KUBECONFIG_FILE) \
 		--namespace $(OBS_NAMESPACE) \
 		--version $(TEMPO_VERSION) \
-		-f $(OBS_VALUES)/tempo-values.yaml \
+		-f $(OBS_BASE_VALUES)/tempo-values.yaml \
+		-f $(OBS_LOCAL_VALUES)/tempo-values.yaml \
 		--wait --timeout 5m
 	helm upgrade --install prometheus prometheus-community/prometheus \
 		--kubeconfig $(KUBECONFIG_FILE) \
 		--namespace $(OBS_NAMESPACE) \
 		--version $(PROMETHEUS_VERSION) \
-		-f $(OBS_VALUES)/prometheus-values.yaml \
+		-f $(OBS_BASE_VALUES)/prometheus-values.yaml \
+		-f $(OBS_LOCAL_VALUES)/prometheus-values.yaml \
 		--wait --timeout 5m
 	helm upgrade --install otel open-telemetry/opentelemetry-collector \
 		--kubeconfig $(KUBECONFIG_FILE) \
 		--namespace $(OBS_NAMESPACE) \
 		--version $(OTEL_COLLECTOR_VERSION) \
-		-f $(OBS_VALUES)/collector-values.yaml \
+		-f $(OBS_BASE_VALUES)/collector-values.yaml \
+		-f $(OBS_LOCAL_VALUES)/collector-values.yaml \
 		--wait --timeout 5m
 	helm upgrade --install grafana grafana/grafana \
 		--kubeconfig $(KUBECONFIG_FILE) \
 		--namespace $(OBS_NAMESPACE) \
 		--version $(GRAFANA_VERSION) \
-		-f $(OBS_VALUES)/grafana-values.yaml \
+		-f $(OBS_BASE_VALUES)/grafana-values.yaml \
+		-f $(OBS_LOCAL_VALUES)/grafana-values.yaml \
 		--wait --timeout 5m
-	$(KUSTOMIZE) build $(OBS_VALUES)/dashboards | $(KUBECTL) apply -f -
+	$(KUSTOMIZE) build $(OBS_DASHBOARDS) | $(KUBECTL) apply -f -
 
 obs-pf:
 	$(KUBECTL) -n $(OBS_NAMESPACE) port-forward svc/grafana 3000:80

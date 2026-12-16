@@ -1,0 +1,64 @@
+timeout_seconds: 30
+formatters:
+  - name: prettier
+    match:
+      - "*.ts"
+      - "*.tsx"
+      - "*.js"
+      - "*.jsx"
+      - "*.mjs"
+      - "*.cjs"
+      - "*.md"
+      - "*.json"
+      - "*.jsonc"
+      - "*.yaml"
+      - "*.yml"
+      - "*.css"
+      - "*.html"
+    command:
+      - prettier
+      - --write
+  - name: shfmt
+    match:
+      - "*.sh"
+      - "*.bash"
+    command:
+      - shfmt
+      - -w
+  - name: ruff
+    match:
+      - "*.py"
+    command:
+      - ruff
+      - format
+  - name: gofmt
+    match:
+      - "*.go"
+    command:
+      - gofmt
+      - -w
+  - name: rustfmt
+    match:
+      - "*.rs"
+    command:
+      - rustfmt
+  - name: clang-format
+    match:
+      - "*.c"
+      - "*.h"
+      - "*.cc"
+      - "*.cpp"
+      - "*.cxx"
+      - "*.hh"
+      - "*.hpp"
+      - "*.hxx"
+    command:
+      - clang-format
+      - -i
+  - name: air
+    match:
+      - "*.R"
+      - "*.r"
+    command:
+      - air
+      - format

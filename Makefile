@@ -24,6 +24,7 @@ no-goal:
 schema:
 	./scripts/tests/agent_schema
 	./scripts/tests/mcp_schema
+	./scripts/tests/formatter_schema
 
 check: schema
 	cd wc-harness && ./scripts/tests/gofmt

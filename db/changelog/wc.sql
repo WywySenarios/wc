@@ -351,3 +351,17 @@ CREATE TABLE session_mcp (
 CREATE INDEX session_mcp_server_updated_idx ON session_mcp (server, updated_at DESC);
 GRANT SELECT, INSERT, UPDATE, DELETE ON session_mcp TO wc_app;
 --rollback DROP TABLE IF EXISTS session_mcp;
+
+--changeset wc_migrator:session-name-1
+-- Optional user-facing conversation name.
+-- name_dirty marks a name set by a human.
+ALTER TABLE sessions
+    ADD COLUMN name TEXT
+        CONSTRAINT sessions_name_check
+        CHECK (name IS NULL OR (name <> '' AND char_length(name) <= 100)),
+    ADD COLUMN name_dirty BOOLEAN NOT NULL DEFAULT false,
+    ADD CONSTRAINT sessions_name_dirty_parity
+        CHECK (NOT name_dirty OR name IS NOT NULL);
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_name_dirty_parity;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS name_dirty;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS name;

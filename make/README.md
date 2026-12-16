@@ -36,8 +36,10 @@
 | `k8s-secrets`      | render and apply the SOPS secrets                                    |
 | `k8s-secrets-edit` | edit or rotate the SOPS secrets                                      |
 | `k3s-deploy`       | import images, install KEDA, apply secrets, `db/k8s/`, `k8s/`        |
-| `web`              | build/deploy everything and serve `wc-web` on `127.0.0.1:4321`       |
-| `web-dev`          | serve `wc-web` with Astro dev + HMR from host `wc-web/src/`          |
+| `web`              | build and deploy everything                                          |
+| `web-pf`           | port-forward `wc-web` on `127.0.0.1:4321`                            |
+| `web-dev`          | deploy `wc-web` with Astro dev + HMR from host `wc-web/src/`         |
+| `web-dev-pf`       | port-forward the dev `wc-web` on `127.0.0.1:4321`                    |
 | `web-dev-logs`     | follow the dev pod logs                                              |
 | `web-dev-down`     | restore the built `wc-web` Deployment and delete the source PV/PVC   |
 | `k3s-e2e`          | prove the wake trigger, duplicate-hint idempotency, and KEDA scaling |

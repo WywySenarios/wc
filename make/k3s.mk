@@ -7,7 +7,7 @@ OTEL_HTTP_NODEPORT  ?= 30418
 KUSTOMIZE         ?= kustomize
 KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
 
-.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy web k3s-e2e k3s-down k3s-web-logs web-dev web-dev-logs web-dev-down
+.PHONY: k3s-up kubeconfig k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k3s-deploy web web-pf k3s-e2e k3s-down k3s-web-logs web-dev web-dev-pf web-dev-logs web-dev-down
 
 k3s-up:
 	@if docker inspect $(K3S_NAME) >/dev/null 2>&1; then \
@@ -74,6 +74,8 @@ k3s-deploy: schema docker-image web-image db-image k3s-keda k3s-observability
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 
 web: k3s-deploy
+
+web-pf:
 	$(KUBECTL) -n wc port-forward svc/wc-web 4321:4321
 
 k3s-web-logs:
@@ -89,6 +91,8 @@ web-dev: k3s-up kubeconfig web-dev-image
 	docker save $(WEB_DEV_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/web-dev | $(KUBECTL) apply -f -
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
+
+web-dev-pf:
 	$(KUBECTL) -n wc port-forward svc/wc-web 4321:4321
 
 web-dev-logs:

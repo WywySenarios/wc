@@ -12,6 +12,7 @@ This differs from prod by allowing hot-reload through watching this checkout's w
 make k3s-up
 make kubeconfig
 make web-dev
+make web-dev-pf
 ```
 
 To teardown:

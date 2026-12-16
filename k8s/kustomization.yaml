@@ -6,6 +6,7 @@ resources:
   - llm-configmap.yaml
   - agents
   - mcp
+  - skills
   - keda
   - harness
   - web

@@ -57,6 +57,8 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: XDG_CONFIG_HOME
+              value: /home/wc/.config
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:
@@ -98,6 +100,9 @@ spec:
             - name: mcp
               mountPath: /home/wc/.config/wc/mcp
               readOnly: true
+            - name: skills
+              mountPath: /home/wc/.config/wc/skills
+              readOnly: true
             - name: tmp
               mountPath: /tmp
             - name: wc-fuse
@@ -118,6 +123,37 @@ spec:
         - name: mcp
           configMap:
             name: wc-mcp
+        - name: skills
+          projected:
+            sources:
+              - configMap:
+                  name: wc-skill-commit
+                  items:
+                    - key: SKILL.md
+                      path: commit/SKILL.md
+                    - key: commit.sh
+                      path: commit/commit.sh
+                      mode: 0755
+              - configMap:
+                  name: wc-skill-conversation-history
+                  items:
+                    - key: SKILL.md
+                      path: conversation-history/SKILL.md
+                    - key: SCHEMA.md
+                      path: conversation-history/SCHEMA.md
+                    - key: analyze
+                      path: conversation-history/analyze
+                      mode: 0755
+              - configMap:
+                  name: wc-skill-cook
+                  items:
+                    - key: SKILL.md
+                      path: cook/SKILL.md
+              - configMap:
+                  name: wc-skill-request-test-edit
+                  items:
+                    - key: SKILL.md
+                      path: request-test-edit/SKILL.md
         - name: tmp
           emptyDir: {}
         - name: wc-fuse

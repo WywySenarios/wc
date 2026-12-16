@@ -78,6 +78,8 @@ spec:
               value: "4321"
             - name: WC_AGENTS_DIR
               value: /home/wc/.config/wc/agents
+            - name: WC_PROJECTS_DIR
+              value: /home/wc/.config/wc/projects
             - name: WC_MCP_CONFIG
               value: /home/wc/.config/wc/mcp/servers.yaml
             - name: DATABASE_HOST
@@ -135,6 +137,9 @@ spec:
             - name: agents
               mountPath: /home/wc/.config/wc/agents
               readOnly: true
+            - name: projects
+              mountPath: /home/wc/.config/wc/projects
+              readOnly: true
             - name: mcp
               mountPath: /home/wc/.config/wc/mcp
               readOnly: true
@@ -144,6 +149,9 @@ spec:
         - name: agents
           configMap:
             name: wc-agents
+        - name: projects
+          configMap:
+            name: wc-projects
         - name: mcp
           configMap:
             name: wc-mcp

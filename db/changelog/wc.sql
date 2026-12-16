@@ -365,3 +365,15 @@ ALTER TABLE sessions
 --rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_name_dirty_parity;
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS name_dirty;
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS name;
+
+--changeset wc_migrator:sessions-project-1
+-- Each session pins the project chosen at creation. Existing rows keep the old static workspace.
+ALTER TABLE sessions ADD COLUMN project TEXT;
+
+UPDATE sessions SET project = 'fuse-test-project' WHERE project IS NULL;
+
+ALTER TABLE sessions
+    ALTER COLUMN project SET NOT NULL,
+    ADD CONSTRAINT sessions_project_check
+        CHECK (project ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS project;

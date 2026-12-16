@@ -102,7 +102,7 @@ listener_log=$(mktemp)
 listener_pid=$!
 sleep 1
 
-psql_q -c "INSERT INTO sessions (id, status) VALUES ('${ids[0]}', 'pending')"
+psql_q -c "INSERT INTO sessions (id, status, project) VALUES ('${ids[0]}', 'pending', 'fuse-test-project')"
 wait_replicas 2 90
 sleep 2
 notify_line=$(grep 'Asynchronous notification "wc_wake"' "$listener_log" | head -n 1 || true)
@@ -121,13 +121,13 @@ active=$(psql_q -tA -c "SELECT count(*) FROM sessions WHERE status = 'active' AN
 [ "$active" = 0 ] || fail "duplicate wake produced $active active rows, want 0"
 
 # N queued rows plus the warm receiver; the cap is 4.
-psql_q -c "INSERT INTO sessions (id, status) VALUES
-	('${ids[1]}', 'pending'),
-	('${ids[2]}', 'pending'),
-	('${ids[3]}', 'pending')"
+psql_q -c "INSERT INTO sessions (id, status, project) VALUES
+	('${ids[1]}', 'pending', 'fuse-test-project'),
+	('${ids[2]}', 'pending', 'fuse-test-project'),
+	('${ids[3]}', 'pending', 'fuse-test-project')"
 wait_replicas 4 90
 
-psql_q -c "INSERT INTO sessions (id, status) VALUES ('${ids[4]}', 'pending')"
+psql_q -c "INSERT INTO sessions (id, status, project) VALUES ('${ids[4]}', 'pending', 'fuse-test-project')"
 sleep 5
 [ "$(replicas)" = 4 ] || fail "replicas = $(replicas) above max 4"
 

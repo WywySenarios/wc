@@ -1,0 +1,10 @@
+projects:
+  - name: fuse-test-project
+    description: Minimal FUSE fixture project.
+    root: /home/eric/src/wc/fuse-test-project
+  - name: wc
+    description: The wc platform workspace.
+    root: /home/eric/src/wc
+  - name: wywy-website-control
+    description: The Wywy-Website-Control repository.
+    root: /home/eric/src/Wywy-Website-Control

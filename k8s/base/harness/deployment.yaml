@@ -40,8 +40,8 @@ spec:
             - /home/wc/.config/wc/mcp/servers.yaml
             - -fuse-socket
             - /dev/wc/control/wc-fuse.sock
-            - -fuse-project
-            - /home/eric/src/wc/fuse-test-project
+            - -projects-dir
+            - /home/wc/.config/wc/projects
             - /workspace
           envFrom:
             - secretRef:
@@ -99,6 +99,9 @@ spec:
             - name: agents
               mountPath: /home/wc/.config/wc/agents
               readOnly: true
+            - name: projects
+              mountPath: /home/wc/.config/wc/projects
+              readOnly: true
             - name: wc-formatters
               mountPath: /home/wc/.config/wc/formatters
               readOnly: true
@@ -125,6 +128,9 @@ spec:
         - name: agents
           configMap:
             name: wc-agents
+        - name: projects
+          configMap:
+            name: wc-projects
         - name: wc-formatters
           configMap:
             name: wc-formatters

@@ -5,6 +5,7 @@ resources:
   - prompt-configmap.yaml
   - llm-configmap.yaml
   - agents
+  - projects
   - formatters
   - mcp
   - skills

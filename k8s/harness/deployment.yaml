@@ -98,8 +98,6 @@ spec:
             - name: mcp
               mountPath: /home/wc/.config/wc/mcp
               readOnly: true
-            - name: workspace
-              mountPath: /workspace
             - name: tmp
               mountPath: /tmp
             - name: wc-fuse
@@ -120,9 +118,6 @@ spec:
         - name: mcp
           configMap:
             name: wc-mcp
-        - name: workspace
-          persistentVolumeClaim:
-            claimName: wc-workspace
         - name: tmp
           emptyDir: {}
         - name: wc-fuse

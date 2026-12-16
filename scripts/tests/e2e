@@ -75,7 +75,6 @@ test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount
 "$kubectl" wait --for=condition=Ready node/wc-k3s --timeout=180s
 "$kubectl" apply -f k8s/namespace.yaml
 "$kubectl" apply -f k8s/prompt-configmap.yaml
-"$kubectl" apply -f k8s/pvc.yaml
 "$kustomize" build "${k8s_flags[@]}" k8s/secrets | "$kubectl" apply -f -
 "$kustomize" build "${k8s_flags[@]}" k8s | "$kubectl" apply -f -
 "$kubectl" -n "$namespace" rollout status deploy/wc-db --timeout=180s

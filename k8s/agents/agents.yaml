@@ -1,5 +1,12 @@
 agents:
   - name: scribe
     description: Writes and modifies code in the workspace.
+    prompt:
+      - _shared-coding.md
+      - _shared-bash.md
+      - scribe.md
   - name: reviewer
     description: Reviews code without modifying it.
+    prompt:
+      - _shared-coding.md
+      - reviewer.md

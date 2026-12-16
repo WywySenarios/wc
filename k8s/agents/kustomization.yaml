@@ -5,6 +5,8 @@ configMapGenerator:
     namespace: wc
     files:
       - agents.yaml
+      - _shared-coding.md
+      - _shared-bash.md
       - scribe.md
       - reviewer.md
     options:

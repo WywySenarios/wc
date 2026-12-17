@@ -54,7 +54,7 @@ Some items to draw attention to include:
 
 Invoked by the cycle agent when a plan is exhausted. You audit the plan's **outcome**: whether the implementation actually fulfilled the plan, and whether the resulting code is sound.
 
-1. **Read the plan** — every cycle, property, and assertion is the spec the implementation must satisfy.
+1. **Read the plan** — the invoker provides a plan id or inline plan text. If given a plan id, call `read-plan` to read the rendered Markdown. Every cycle, property, and assertion is the spec the implementation must satisfy.
 2. **Establish the change set** — isolate this plan's changes yourself:
    - When a baseline HEAD sha is provided, diff from it: `git diff <baseline>` for committed changes plus the working-tree diff for uncommitted ones.
    - When no baseline exists, scope the review to the plan's stated areas from the current repository state and note the limitation in the report.

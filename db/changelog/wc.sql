@@ -427,3 +427,44 @@ CREATE TRIGGER sessions_notify_done
     EXECUTE FUNCTION wc_notify_done();
 --rollback DROP TRIGGER IF EXISTS sessions_notify_done ON sessions;
 --rollback DROP FUNCTION IF EXISTS wc_notify_done();
+
+--changeset wc_migrator:plans-1
+-- Session-owned structured plans.
+-- data is the validated plan JSON.
+-- Rendered Markdown is derived after read.
+CREATE TABLE plans (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id  TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    type        TEXT NOT NULL
+        CONSTRAINT plans_type_check
+        CHECK (type IN ('quick', 'tdd', 'migration', 'policy', 'config')),
+    name        TEXT NOT NULL
+        CONSTRAINT plans_name_check
+        CHECK (name ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'),
+    title       TEXT NOT NULL
+        CONSTRAINT plans_title_check
+        CHECK (btrim(title) <> '' AND char_length(title) <= 100),
+    description TEXT NOT NULL
+        CONSTRAINT plans_description_check
+        CHECK (btrim(description) <> ''),
+    data        JSONB NOT NULL
+        CONSTRAINT plans_data_object_check
+        CHECK (jsonb_typeof(data) = 'object'),
+    revision    BIGINT NOT NULL DEFAULT 1
+        CONSTRAINT plans_revision_check
+        CHECK (revision > 0),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT plans_session_name_unique UNIQUE (session_id, name),
+    CONSTRAINT plans_data_size_check CHECK (octet_length(data::text) <= 65536)
+);
+
+CREATE INDEX plans_session_updated_idx ON plans (session_id, updated_at DESC);
+--rollback DROP TABLE IF EXISTS plans;
+
+--changeset wc_migrator:grants-plans-1
+-- DML for plans. The identity sequence is created after grants-wc-1.
+GRANT SELECT, INSERT, UPDATE, DELETE ON plans TO wc_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO wc_app;
+--rollback REVOKE SELECT, INSERT, UPDATE, DELETE ON plans FROM wc_app;
+--rollback REVOKE USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public FROM wc_app;

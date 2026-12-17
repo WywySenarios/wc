@@ -49,7 +49,7 @@ YAGNI is not a reason to ignore a bug. It is a reason to reject work that does n
 
 ## Mode: Plan Review
 
-1. **Read the plan** — understand every cycle, property, and assertion.
+1. **Read the plan** — the invoker provides a plan id or inline plan text. If given a plan id, call `read-plan` to read the rendered Markdown. Understand every cycle, property, and assertion.
 2. **Transcription check** — resolve every hard reference in the plan (file paths, symbol names, identifiers, command strings) against the current repository before stress-testing. Verify before flagging: if a reference resolves correctly, file nothing, even if it looks like a typo. Classify each defect found here as **loud** (contradicts the repository on contact — nonexistent path, unresolvable symbol) or **silent** (coherent but resolves to the wrong existing target). Loud transcription defects are SEV-4, P1. Silent wrong-target defects receive full severity by real outcome.
 3. **Research the codebase** — examine the relevant source files, test files, and configuration.
 4. **Stress-test each cycle against the scope contract:**

@@ -5,7 +5,6 @@ fails loudly on I/O errors instead of re-validating the fields.
 """
 
 import os
-import sys
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -14,15 +13,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    ValidationError,
     field_validator,
     model_validator,
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MCP_CONFIGS = (
-    os.path.join(ROOT, "k8s", "base", "mcp", "servers.yaml"),
-)
+MCP_CONFIGS = (os.path.join(ROOT, "k8s", "base", "mcp", "servers.yaml"),)
 
 NAME = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 TOKEN = r"^[A-Z_][A-Z0-9_]*$"
@@ -61,19 +57,12 @@ class Config(BaseModel):
         return self
 
 
-def main() -> int:
+def load_config(path: str) -> Config:
+    with open(path, encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle)
+    return Config.model_validate(raw)
+
+
+def test_mcp_schema() -> None:
     for config_path in MCP_CONFIGS:
-        try:
-            with open(config_path, encoding="utf-8") as handle:
-                raw = yaml.safe_load(handle)
-            config = Config.model_validate(raw)
-        except (OSError, yaml.YAMLError, ValidationError) as err:
-            print(f"{config_path}: {err}", file=sys.stderr)
-            return 1
-
-        print(f"    ok: {config_path}: {len(config.servers)} MCP servers valid")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+        load_config(config_path)

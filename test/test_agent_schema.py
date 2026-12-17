@@ -6,10 +6,9 @@ result and fail loudly on I/O errors instead of re-validating the fields.
 
 import os
 import re
-import sys
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENTS_DIR = os.path.join(ROOT, "k8s", "base", "agents")
@@ -50,15 +49,15 @@ class Roster(BaseModel):
         return self
 
 
-def main() -> int:
+def load_roster() -> Roster:
     roster_path = os.path.join(AGENTS_DIR, "agents.yaml")
-    try:
-        with open(roster_path, encoding="utf-8") as handle:
-            raw = yaml.safe_load(handle)
-        roster = Roster.model_validate(raw)
-    except (OSError, yaml.YAMLError, ValidationError) as err:
-        print(f"{roster_path}: {err}", file=sys.stderr)
-        return 1
+    with open(roster_path, encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle)
+    return Roster.model_validate(raw)
+
+
+def test_agent_schema() -> None:
+    roster = load_roster()
 
     errors = []
     referenced = set()
@@ -74,18 +73,12 @@ def main() -> int:
                     if not handle.read().strip():
                         errors.append(f"{agent.name}: prompt {prompt_name!r} is empty")
             except OSError as err:
-                errors.append(f"{agent.name}: prompt {prompt_name!r} cannot be read: {err}")
+                errors.append(
+                    f"{agent.name}: prompt {prompt_name!r} cannot be read: {err}"
+                )
 
     for name in sorted(os.listdir(AGENTS_DIR)):
         if name.endswith(".md") and name not in referenced:
             errors.append(f"orphan prompt {name!r} is not referenced by agents.yaml")
 
-    if errors:
-        print("\n".join(errors), file=sys.stderr)
-        return 1
-    print(f"    ok: {len(roster.agents)} agents valid")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    assert not errors, "\n".join(errors)

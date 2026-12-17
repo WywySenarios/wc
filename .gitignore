@@ -1,5 +1,7 @@
 .env
 test/.venv/
+test/__pycache__/
+.pytest_cache/
 # Never commit decrypted SOPS output.
 k8s/secrets/*.dec.yaml
 k8s/secrets/*.dec.yml

@@ -5,11 +5,10 @@ result and fails loudly on I/O errors instead of re-validating the fields.
 """
 
 import os
-import sys
 from typing import Annotated
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "k8s", "base", "formatters", "config.yaml")
@@ -50,16 +49,5 @@ def load_config(path: str) -> Config:
     return Config.model_validate(raw)
 
 
-def main(argv: list[str]) -> int:
-    config_path = argv[1] if len(argv) > 1 else CONFIG_PATH
-    try:
-        config = load_config(config_path)
-    except (OSError, yaml.YAMLError, ValidationError) as err:
-        print(f"{config_path}: {err}", file=sys.stderr)
-        return 1
-    print(f"    ok: {len(config.formatters)} formatter rules valid")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+def test_formatter_schema() -> None:
+    load_config(CONFIG_PATH)

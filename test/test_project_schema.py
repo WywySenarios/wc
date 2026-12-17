@@ -5,10 +5,9 @@ result and fail loudly on I/O errors instead of re-validating the fields.
 """
 
 import os
-import sys
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS_DIR = os.path.join(ROOT, "k8s", "base", "projects")
@@ -26,7 +25,11 @@ class Project(BaseModel):
     @field_validator("root")
     @classmethod
     def absolute_clean_root(cls, value: str) -> str:
-        if "\x00" in value or not os.path.isabs(value) or os.path.normpath(value) != value:
+        if (
+            "\x00" in value
+            or not os.path.isabs(value)
+            or os.path.normpath(value) != value
+        ):
             raise ValueError(f"root {value!r} must be an absolute clean path")
         return value
 
@@ -45,19 +48,12 @@ class Roster(BaseModel):
         return self
 
 
-def main() -> int:
+def load_roster() -> Roster:
     roster_path = os.path.join(PROJECTS_DIR, "projects.yaml")
-    try:
-        with open(roster_path, encoding="utf-8") as handle:
-            raw = yaml.safe_load(handle)
-        roster = Roster.model_validate(raw)
-    except (OSError, yaml.YAMLError, ValidationError) as err:
-        print(f"{roster_path}: {err}", file=sys.stderr)
-        return 1
-
-    print(f"    ok: {len(roster.projects)} projects valid")
-    return 0
+    with open(roster_path, encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle)
+    return Roster.model_validate(raw)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def test_project_schema() -> None:
+    load_roster()

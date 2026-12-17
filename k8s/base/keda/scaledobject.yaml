@@ -7,7 +7,7 @@ spec:
   scaleTargetRef:
     name: wc-harness
   minReplicaCount: 1
-  maxReplicaCount: 4
+  maxReplicaCount: 10
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:

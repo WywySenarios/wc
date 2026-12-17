@@ -28,6 +28,8 @@ class Agent(BaseModel):
 
     name: str = Field(pattern=NAME)
     description: str = Field(min_length=1)
+    subagent: bool
+    primary: bool
     prompt: list[str] = Field(min_length=1)
 
     @field_validator("prompt")

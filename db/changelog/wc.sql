@@ -377,3 +377,53 @@ ALTER TABLE sessions
     ADD CONSTRAINT sessions_project_check
         CHECK (project ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS project;
+
+--changeset wc_migrator:sessions-subagent-1
+-- Manual conversations have source = 'manual'.
+-- A subagent invocation is a child session pinned to its parent session and the parent's task tool_call event.
+ALTER TABLE sessions
+    ADD COLUMN source TEXT NOT NULL DEFAULT 'manual',
+    ADD COLUMN parent_session_id TEXT,
+    ADD COLUMN parent_tool_call_id BIGINT;
+
+ALTER TABLE sessions
+    ADD CONSTRAINT sessions_source_check CHECK (source IN ('manual', 'subagent')),
+    ADD CONSTRAINT sessions_parent_parity CHECK (
+        (source = 'subagent'
+            AND parent_session_id IS NOT NULL AND parent_tool_call_id IS NOT NULL)
+     OR (source = 'manual'
+            AND parent_session_id IS NULL AND parent_tool_call_id IS NULL)
+    ),
+    ADD CONSTRAINT sessions_parent_not_self
+        CHECK (parent_session_id IS NULL OR parent_session_id <> id),
+    ADD CONSTRAINT sessions_parent_session_fk
+        FOREIGN KEY (parent_session_id) REFERENCES sessions (id) ON DELETE CASCADE,
+    ADD CONSTRAINT sessions_parent_tool_call_fk
+        FOREIGN KEY (parent_tool_call_id) REFERENCES event_tool_call (event_id) ON DELETE CASCADE;
+
+CREATE INDEX sessions_parent_session_idx ON sessions (parent_session_id);
+CREATE INDEX sessions_source_created_idx ON sessions (source, created_at DESC);
+--rollback DROP INDEX IF EXISTS sessions_source_created_idx;
+--rollback DROP INDEX IF EXISTS sessions_parent_session_idx;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_parent_tool_call_fk;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_parent_session_fk;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_parent_not_self;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_parent_parity;
+--rollback ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_source_check;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS parent_tool_call_id;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS parent_session_id;
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS source;
+
+--changeset wc_migrator:sessions-notify-done-1
+-- Notify waiters when an active session finishes (idle or failure), including ReapExpired failing an expired session.
+-- The payload is the session id.
+CREATE FUNCTION wc_notify_done() RETURNS trigger
+LANGUAGE plpgsql
+AS 'BEGIN PERFORM pg_notify(''wc_session_done'', NEW.id); RETURN NULL; END';
+
+CREATE TRIGGER sessions_notify_done
+    AFTER UPDATE OF status ON sessions
+    FOR EACH ROW WHEN (NEW.status IN ('idle', 'failure') AND OLD.status = 'active')
+    EXECUTE FUNCTION wc_notify_done();
+--rollback DROP TRIGGER IF EXISTS sessions_notify_done ON sessions;
+--rollback DROP FUNCTION IF EXISTS wc_notify_done();

@@ -21,10 +21,10 @@ no-goal:
 # This target is separate so that a separate CI agent with uv can run this suite.
 # Please also note that wc/ shall not run tests owned by child repositories.
 schema:
-	./scripts/tests/agent_schema
-	./scripts/tests/project_schema
-	./scripts/tests/mcp_schema
-	./scripts/tests/formatter_schema
+	uv run --project test python test/agent_schema
+	uv run --project test python test/project_schema
+	uv run --project test python test/mcp_schema
+	uv run --project test python test/formatter_schema
 
 check: schema
 	cd wc-harness && ./scripts/tests/gofmt

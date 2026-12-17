@@ -62,7 +62,7 @@ k8s-secrets-edit: k8s-tools
 	sops k8s/overlays/local-dev/secrets/db/wc-db.sops.yaml
 	sops k8s/overlays/local-dev/secrets/mcp/wc-mcp.sops.yaml
 
-k3s-deploy: schema docker-image web-image db-image k3s-keda k3s-observability
+k3s-deploy: docker-image web-image db-image k3s-keda k3s-observability
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
 	docker save $(IMAGE) $(WEB_IMAGE) $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	$(KUBECTL) apply -f k8s/base/namespace.yaml

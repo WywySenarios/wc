@@ -40,6 +40,15 @@ A real deploy overlay shall supply image tags/digests, DB host/SSL settings, and
 `make k3s-deploy`, `make k8s-secrets`, `make db`, and `make web-dev` target
 paths under this overlay.
 
+## Models
+
+Configure LLM endpoints and API keys in `k8s/base/providers/providers.sops.yaml`.
+Schema testing (`test/test_providers_schema.py`) will validate key existence but will not validate values.
+
+`wc-web` lists `<provider>/<model>` ids from each provider's live `/models` endpoint.
+Optional `WC_DEFAULT_MODEL` is used only when that model is currently offered.
+Standard `/models` responses do not advertise per-model reasoning efforts: `wc-web` reads an optional `reasoning_efforts` list if a provider returns it, otherwise falls back to the non-secret `k8s/base/reasoning-efforts/reasoning-efforts.yaml` config.
+
 ## MCP servers
 
 MCP servers shall be listed in `k8s/base/mcp/servers.yaml`.

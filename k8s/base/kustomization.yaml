@@ -3,7 +3,9 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - prompt-configmap.yaml
-  - llm-configmap.yaml
+  - providers-configmap.yaml
+  - reasoning-efforts
+  - providers
   - agents
   - projects
   - formatters

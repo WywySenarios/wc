@@ -468,3 +468,17 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON plans TO wc_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO wc_app;
 --rollback REVOKE SELECT, INSERT, UPDATE, DELETE ON plans FROM wc_app;
 --rollback REVOKE USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public FROM wc_app;
+
+--changeset wc_migrator:sessions-reasoning-effort-1
+-- Optional per-session reasoning effort; wc-web validates it against live model metadata before persistence.
+-- NULL keeps the upstream default.
+ALTER TABLE sessions
+    ADD COLUMN reasoning_effort TEXT
+        CONSTRAINT sessions_reasoning_effort_check CHECK (
+            reasoning_effort IS NULL OR (
+                reasoning_effort <> ''
+                AND char_length(reasoning_effort) <= 32
+                AND btrim(reasoning_effort) = reasoning_effort
+            )
+        );
+--rollback ALTER TABLE sessions DROP COLUMN IF EXISTS reasoning_effort;

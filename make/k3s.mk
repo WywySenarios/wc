@@ -58,7 +58,7 @@ k8s-secrets: k8s-tools
 	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev/secrets | $(KUBECTL) apply -f -
 
 k8s-secrets-edit: k8s-tools
-	sops k8s/overlays/local-dev/secrets/wc.sops.yaml
+	sops k8s/base/providers/providers.sops.yaml
 	sops k8s/overlays/local-dev/secrets/db/wc-db.sops.yaml
 	sops k8s/overlays/local-dev/secrets/mcp/wc-mcp.sops.yaml
 

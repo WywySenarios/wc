@@ -1,0 +1,15 @@
+apiVersion: viaduct.ai/v1
+kind: ksops
+metadata:
+  name: wc-llm-providers-secrets-generator
+  annotations:
+    config.kubernetes.io/function: |
+      exec:
+        path: ksops
+secretFrom:
+  - metadata:
+      name: wc-llm-providers
+      namespace: wc
+    type: Opaque
+    files:
+      - providers.yaml=./providers.sops.yaml

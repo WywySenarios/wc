@@ -45,13 +45,14 @@ spec:
             - /workspace
           envFrom:
             - secretRef:
-                name: wc-llm
-            - configMapRef:
-                name: wc-llm-config
-            - secretRef:
                 name: wc-mcp-tokens
                 optional: true
           env:
+            - name: WC_LLM_PROVIDERS
+              valueFrom:
+                configMapKeyRef:
+                  name: wc-llm-providers-config
+                  key: WC_LLM_PROVIDERS
             # Identity, not session id: one pod runs many sessions.
             - name: POD_NAME
               valueFrom:
@@ -111,6 +112,9 @@ spec:
             - name: skills
               mountPath: /home/wc/.config/wc/skills
               readOnly: true
+            - name: providers
+              mountPath: /home/wc/.config/wc/providers
+              readOnly: true
             - name: tmp
               mountPath: /tmp
             - name: wc-fuse
@@ -168,6 +172,9 @@ spec:
                   items:
                     - key: SKILL.md
                       path: request-test-edit/SKILL.md
+        - name: providers
+          secret:
+            secretName: wc-llm-providers
         - name: tmp
           emptyDir: {}
         - name: wc-fuse

@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wc-llm-providers-config
+  namespace: wc
+data:
+  WC_LLM_PROVIDERS: /home/wc/.config/wc/providers/providers.yaml
+  WC_DEFAULT_MODEL: openai/gpt-5.6-luna

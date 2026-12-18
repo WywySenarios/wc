@@ -82,6 +82,19 @@ spec:
               value: /home/wc/.config/wc/projects
             - name: WC_MCP_CONFIG
               value: /home/wc/.config/wc/mcp/servers.yaml
+            - name: WC_LLM_PROVIDERS
+              valueFrom:
+                configMapKeyRef:
+                  name: wc-llm-providers-config
+                  key: WC_LLM_PROVIDERS
+            - name: WC_DEFAULT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: wc-llm-providers-config
+                  key: WC_DEFAULT_MODEL
+                  optional: true
+            - name: WC_REASONING_EFFORTS_CONFIG
+              value: /home/wc/.config/wc/reasoning-efforts/reasoning-efforts.yaml
             - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:
@@ -143,6 +156,12 @@ spec:
             - name: mcp
               mountPath: /home/wc/.config/wc/mcp
               readOnly: true
+            - name: providers
+              mountPath: /home/wc/.config/wc/providers
+              readOnly: true
+            - name: reasoning-efforts
+              mountPath: /home/wc/.config/wc/reasoning-efforts
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
@@ -155,3 +174,9 @@ spec:
         - name: mcp
           configMap:
             name: wc-mcp
+        - name: providers
+          secret:
+            secretName: wc-llm-providers
+        - name: reasoning-efforts
+          configMap:
+            name: wc-reasoning-efforts

@@ -1,0 +1,4 @@
+# Fallback per-model reasoning efforts for providers whose /models response does not advertise reasoning_efforts metadata.
+models:
+  openai/gpt-5.6-luna:
+    - none

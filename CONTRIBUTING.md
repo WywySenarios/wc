@@ -21,6 +21,10 @@ To teardown:
 make k3s-down
 ```
 
+`make k3s-deploy` and the `*-sync` targets are incremental through `.make/` stamps.
+Apply-only targets (`make k8s-apply`, `make db-apply`, `make web-dev-apply`) touch manifests without building images or installing charts.
+Delete `.make/` or a specific stamp to force a step to rerun.
+
 ### Grafana login
 
 Username `admin`.

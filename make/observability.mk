@@ -9,9 +9,15 @@ LOKI_VERSION           ?= 7.7.0
 PROMETHEUS_VERSION     ?= 31.2.0
 GRAFANA_VERSION        ?= 10.5.15
 
+OBS_SOURCES := $(wildcard $(OBS_BASE_VALUES)/*.yaml $(OBS_LOCAL_VALUES)/*.yaml) \
+	$(shell find $(OBS_DASHBOARDS) -type f)
+OBS_STAMP := $(STAMP_DIR)/k3s-observability.stamp
+
 .PHONY: k3s-observability obs-pf
 
-k3s-observability:
+k3s-observability: $(OBS_STAMP)
+
+$(OBS_STAMP): $(OBS_SOURCES) make/observability.mk | $(STAMP_DIR)
 	@command -v helm >/dev/null || { echo "k3s-observability: helm is required" >&2; exit 1; }
 	helm repo add grafana https://grafana.github.io/helm-charts --force-update
 	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
@@ -53,6 +59,7 @@ k3s-observability:
 		-f $(OBS_LOCAL_VALUES)/grafana-values.yaml \
 		--wait --timeout 5m
 	$(KUSTOMIZE) build $(OBS_DASHBOARDS) | $(KUBECTL) apply -f -
+	touch $@
 
 obs-pf:
 	$(KUBECTL) -n $(OBS_NAMESPACE) port-forward svc/grafana 3000:80

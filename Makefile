@@ -10,6 +10,11 @@ K3S_DATA   ?= k3s-data
 
 REPO_NAME       := $(notdir $(CURDIR))
 KUBECONFIG_FILE := $(HOME)/.kube/configs/$(REPO_NAME)
+STAMP_DIR       ?= .make
+
+# Stamped targets record completed work. Delete a stamp (or the directory) to force a rerun.
+$(STAMP_DIR):
+	mkdir -p $@
 
 .DEFAULT_GOAL := no-goal
 .PHONY: no-goal check schema

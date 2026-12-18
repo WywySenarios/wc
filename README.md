@@ -20,7 +20,9 @@ make k3s-deploy
 make web-pf
 ```
 
-`make k3s-deploy` installs KEDA, builds all three images, applies the local-dev SOPS secrets, deploys the in-cluster Postgres (`k8s/overlays/local-dev/db/` via `db/`) and the local-dev overlay (`k8s/overlays/local-dev/`), and runs the `db-migrate` initContainer. `make web-pf` serves the web UI on `127.0.0.1:4321`.
+`make k3s-deploy` installs KEDA, builds and imports all three images, applies the local-dev SOPS secrets, deploys the in-cluster Postgres (`k8s/overlays/local-dev/db/` via `db/`) and the local-dev overlay (`k8s/overlays/local-dev/`), and runs the `db-migrate` initContainer. It is incremental: each step has a stamp in `.make/` keyed on its source files, so a no-change run is a no-op and a changed component only rebuilds/reapplies/restarts that component. `make web-pf` serves the web UI on `127.0.0.1:4321`.
+
+Manifest-only changes without building images or installing charts: `make k8s-apply`, `make db-apply`, `make web-dev-apply`, or the incremental `make harness-sync` / `make web-sync` / `make db-sync` / `make secrets-sync`.
 
 Database-only work: `make db` reapplies the local-dev Postgres manifests and `make db-reset` deletes the PVC to re-bootstrap.
 

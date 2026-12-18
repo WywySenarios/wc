@@ -53,7 +53,7 @@ $(DB_IMAGE_IMPORT_STAMP): $(DB_IMAGE_STAMP) make/db.mk | $(STAMP_DIR)
 	docker save $(DB_IMAGE) | docker exec -i $(K3S_NAME) ctr -n k8s.io images import -
 	touch $@
 
-db-sync: $(DB_SYNC_STAMP)
+db-sync: k3s-ready k8s-tools secrets-sync db-import $(DB_SYNC_STAMP)
 
 $(DB_SYNC_STAMP): $(DB_K8S_SOURCES) make/db.mk $(DB_IMAGE_IMPORT_STAMP) | $(STAMP_DIR)
 	$(MAKE) db-apply

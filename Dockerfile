@@ -1,30 +1,25 @@
-FROM golang:1.27-alpine AS build
+# syntax=docker/dockerfile:1
 
-RUN apk add --no-cache git
+ARG BASE_IMAGE=wc-base:dev
+ARG GO_IMAGE=golang:1.27.3-alpine
 
-# Sources come from named build contexts so the unrelated sibling repositories
-# stay out of the build and each repository keeps its own .dockerignore:
-#   docker build --build-context harness=wc-harness --build-context wctools=wc-tools -t wc-harness:dev .
-WORKDIR /src/tools
-COPY --from=wctools . .
-RUN sh build-tools.sh /out/tools
+FROM ${GO_IMAGE} AS harness-build
 
 WORKDIR /src/harness
 COPY --from=harness go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY --from=harness . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/wc-harness ./cmd/wc-harness
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/wc-harness ./cmd/wc-harness
 
-FROM alpine:3.21
+FROM ${BASE_IMAGE} AS runtime
 
-RUN apk add --no-cache bash ca-certificates \
-    && adduser -D -u 10001 -h /home/wc wc \
-    && mkdir -p /workspace \
-    && chown wc:wc /workspace
+USER root
+RUN mkdir -p /workspace && chown wc:wc /workspace
 
-COPY --from=build /out/tools /home/wc/tools
-COPY --from=build /out/wc-harness /usr/local/bin/wc-harness
-RUN chown -R wc:wc /home/wc/tools
+COPY --chown=wc:wc --from=tools /tools /home/wc/tools
+COPY --from=harness-build /out/wc-harness /usr/local/bin/wc-harness
 
 WORKDIR /workspace
 USER wc

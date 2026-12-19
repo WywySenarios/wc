@@ -7,3 +7,7 @@
 [submodule "wc-web"]
 	path = wc-web
 	url = https://github.com/WywySenarios/wc-web.git
+[submodule "k8s/base/infrastructure/keda"]
+	path = k8s/base/infrastructure/keda
+	url = https://github.com/WywySenarios/wywy-keda.git
+	branch = main

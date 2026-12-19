@@ -1,6 +1,3 @@
-KEDA_NAMESPACE     ?= keda
-KEDA_CHART_VERSION ?= 2.21.1
-
 OTEL_HTTP_HOST_PORT ?= 4318
 OTEL_HTTP_NODEPORT  ?= 30418
 
@@ -9,6 +6,7 @@ KUSTOMIZE_FLAGS   ?= --enable-alpha-plugins --enable-exec
 
 HARNESS_MANIFESTS := $(shell find k8s/base k8s/overlays/local-dev -type f \
 	-not -path 'k8s/base/web/*' \
+	-not -path 'k8s/base/infrastructure/*' \
 	-not -path 'k8s/overlays/local-dev/db/*' \
 	-not -path 'k8s/overlays/local-dev/secrets/*' \
 	-not -path 'k8s/overlays/local-dev/observability/*' \
@@ -19,6 +17,7 @@ WEB_MANIFESTS := $(shell find k8s/base/web -type f) \
 	k8s/overlays/local-dev/web-auth-patch.yaml
 SECRETS_SOURCES := $(shell find k8s/overlays/local-dev/secrets -type f)
 
+KEDA_DIR            := k8s/base/infrastructure/keda
 KEDA_STAMP          := $(STAMP_DIR)/k3s-keda.stamp
 SECRETS_SYNC_STAMP  := $(STAMP_DIR)/secrets-sync.stamp
 HARNESS_SYNC_STAMP  := $(STAMP_DIR)/harness-sync.stamp
@@ -62,7 +61,7 @@ k3s-ready: k3s-up kubeconfig
 
 k3s-keda: $(KEDA_STAMP)
 
-$(KEDA_STAMP): make/k3s.mk | $(STAMP_DIR)
+$(KEDA_STAMP): $(KEDA_DIR)/Makefile $(KEDA_DIR)/k8s/base/keda-application.yaml make/k3s.mk | $(STAMP_DIR)
 	@command -v helm >/dev/null || { echo "k3s-keda: helm is required" >&2; exit 1; }
 	@i=0; until $(KUBECTL) get --raw=/readyz >/dev/null 2>&1; do \
 		i=$$((i+1)); \
@@ -70,13 +69,7 @@ $(KEDA_STAMP): make/k3s.mk | $(STAMP_DIR)
 		sleep 1; \
 	done
 	$(KUBECTL) wait --for=condition=Ready node/wc-k3s --timeout=180s
-	helm repo add kedacore https://kedacore.github.io/charts --force-update
-	helm repo update kedacore
-	helm upgrade --install keda kedacore/keda \
-		--kubeconfig $(KUBECONFIG_FILE) \
-		--namespace $(KEDA_NAMESPACE) --create-namespace \
-		--version $(KEDA_CHART_VERSION) \
-		--wait --timeout 5m
+	KUBECONFIG=$(KUBECONFIG_FILE) $(MAKE) --no-print-directory -C $(KEDA_DIR) local-install
 	touch $@
 
 k8s-tools:

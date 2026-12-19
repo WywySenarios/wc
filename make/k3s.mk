@@ -12,9 +12,11 @@ HARNESS_MANIFESTS := $(shell find k8s/base k8s/overlays/local-dev -type f \
 	-not -path 'k8s/overlays/local-dev/db/*' \
 	-not -path 'k8s/overlays/local-dev/secrets/*' \
 	-not -path 'k8s/overlays/local-dev/observability/*' \
-	-not -path 'k8s/overlays/local-dev/web-dev/*')
+	-not -path 'k8s/overlays/local-dev/web-dev/*' \
+	-not -path 'k8s/overlays/local-dev/web-auth-patch.yaml')
 WEB_MANIFESTS := $(shell find k8s/base/web -type f) \
-	k8s/base/kustomization.yaml k8s/overlays/local-dev/kustomization.yaml
+	k8s/base/kustomization.yaml k8s/overlays/local-dev/kustomization.yaml \
+	k8s/overlays/local-dev/web-auth-patch.yaml
 SECRETS_SOURCES := $(shell find k8s/overlays/local-dev/secrets -type f)
 
 KEDA_STAMP          := $(STAMP_DIR)/k3s-keda.stamp
@@ -95,6 +97,7 @@ k8s-secrets-edit: k8s-tools
 	sops k8s/base/providers/providers.sops.yaml
 	sops k8s/overlays/local-dev/secrets/db/wc-db.sops.yaml
 	sops k8s/overlays/local-dev/secrets/mcp/wc-mcp.sops.yaml
+	sops k8s/overlays/local-dev/secrets/auth/wc-auth.sops.yaml
 
 secrets-sync: k3s-ready k8s-tools $(SECRETS_SYNC_STAMP)
 

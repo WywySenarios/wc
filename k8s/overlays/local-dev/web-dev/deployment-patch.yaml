@@ -17,6 +17,8 @@ spec:
               value: development
             - name: HOME
               value: /tmp
+            - name: BETTER_AUTH_URL
+              value: http://127.0.0.1:4321
           # Vite's dependency optimizer needs more memory than the built server.
           resources:
             requests:

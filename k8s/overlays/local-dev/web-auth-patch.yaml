@@ -1,0 +1,14 @@
+# Local-dev BETTER_AUTH_URL: the web UI is reached through `make web-pf`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wc-web
+  namespace: wc
+spec:
+  template:
+    spec:
+      containers:
+        - name: wc-web
+          env:
+            - name: BETTER_AUTH_URL
+              value: http://127.0.0.1:4321

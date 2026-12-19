@@ -120,6 +120,16 @@ spec:
                 secretKeyRef:
                   name: wc-db
                   key: DATABASE_APP_PASSWORD
+            - name: WC_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: wc-auth
+                  key: WC_AUTH_TOKEN
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: wc-auth
+                  key: BETTER_AUTH_SECRET
           readinessProbe:
             httpGet:
               path: /api/ready

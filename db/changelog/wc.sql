@@ -482,3 +482,61 @@ ALTER TABLE sessions
             )
         );
 --rollback ALTER TABLE sessions DROP COLUMN IF EXISTS reasoning_effort;
+
+--changeset wc_migrator:event-usage-1
+-- Per-model-call token usage, one row per usage event.
+-- prompt_tokens is the context size of that call.
+-- The UI sums prompt + completion for totals.
+ALTER TABLE events DROP CONSTRAINT events_type_check;
+
+ALTER TABLE events
+    ADD CONSTRAINT events_type_check CHECK (type IN (
+        'user_message', 'assistant_delta', 'assistant_message',
+        'tool_call', 'tool_result', 'error', 'turn_end', 'usage'));
+
+CREATE TABLE event_usage (
+    event_id          BIGINT PRIMARY KEY,
+    event_type        TEXT NOT NULL DEFAULT 'usage' CHECK (event_type = 'usage'),
+    model             TEXT CHECK (model IS NULL OR model <> ''),
+    prompt_tokens     INTEGER NOT NULL CHECK (prompt_tokens >= 0),
+    completion_tokens INTEGER NOT NULL CHECK (completion_tokens >= 0),
+    cached_tokens     INTEGER CHECK (cached_tokens IS NULL OR cached_tokens >= 0),
+    reasoning_tokens  INTEGER CHECK (reasoning_tokens IS NULL OR reasoning_tokens >= 0),
+    CONSTRAINT event_usage_event_fk FOREIGN KEY (event_id, event_type)
+        REFERENCES events (id, type) ON DELETE CASCADE
+);
+
+CREATE OR REPLACE VIEW event_feed AS
+SELECT e.session_id, e.seq, e.type, e.created_at,
+       t.body        AS text,
+       c.call_id     AS tool_call_id,
+       c.name        AS tool_name,
+       c.arguments   AS tool_arguments,
+       rc.call_id    AS result_call_id,
+       rc.name       AS result_name,
+       r.started_at, r.exit_code, r.duration_ms, r.output, r.truncated,
+       er.message,
+       te.reason     AS turn_end_reason,
+       COALESCE(te.reason = 'answer', false) AS ok,
+       u.model       AS usage_model,
+       u.prompt_tokens,
+       u.completion_tokens,
+       u.cached_tokens,
+       u.reasoning_tokens
+FROM events e
+LEFT JOIN event_text        t  ON t.event_id  = e.id
+LEFT JOIN event_tool_call   c  ON c.event_id  = e.id
+LEFT JOIN event_tool_result r  ON r.event_id  = e.id
+LEFT JOIN event_tool_call   rc ON rc.event_id = r.call_event_id
+LEFT JOIN event_error       er ON er.event_id = e.id
+LEFT JOIN event_turn_end    te ON te.event_id = e.id
+LEFT JOIN event_usage       u  ON u.event_id  = e.id;
+--rollback DROP VIEW IF EXISTS event_feed;
+--rollback CREATE VIEW event_feed AS SELECT e.session_id, e.seq, e.type, e.created_at, t.body AS text, c.call_id AS tool_call_id, c.name AS tool_name, c.arguments AS tool_arguments, rc.call_id AS result_call_id, rc.name AS result_name, r.started_at, r.exit_code, r.duration_ms, r.output, r.truncated, er.message, te.reason AS turn_end_reason, COALESCE(te.reason = 'answer', false) AS ok FROM events e LEFT JOIN event_text t ON t.event_id = e.id LEFT JOIN event_tool_call c ON c.event_id = e.id LEFT JOIN event_tool_result r ON r.event_id = e.id LEFT JOIN event_tool_call rc ON rc.event_id = r.call_event_id LEFT JOIN event_error er ON er.event_id = e.id LEFT JOIN event_turn_end te ON te.event_id = e.id;
+--rollback DROP TABLE IF EXISTS event_usage;
+--rollback ALTER TABLE events DROP CONSTRAINT IF EXISTS events_type_check;
+--rollback ALTER TABLE events ADD CONSTRAINT events_type_check CHECK (type IN ('user_message', 'assistant_delta', 'assistant_message', 'tool_call', 'tool_result', 'error', 'turn_end'));
+
+--changeset wc_migrator:grants-event-usage-1
+GRANT SELECT, INSERT, UPDATE, DELETE ON event_usage TO wc_app;
+--rollback REVOKE SELECT, INSERT, UPDATE, DELETE ON event_usage FROM wc_app;

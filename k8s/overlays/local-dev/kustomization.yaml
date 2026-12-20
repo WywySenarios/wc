@@ -5,6 +5,7 @@ resources:
 patches:
   - path: keda-patch.yaml
   - path: web-auth-patch.yaml
+  - path: providers-configmap.yaml
 images:
   - name: wc-harness
     newTag: dev

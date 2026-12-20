@@ -5,4 +5,4 @@ metadata:
   namespace: wc
 data:
   WC_LLM_PROVIDERS: /home/wc/.config/wc/providers/providers.yaml
-  WC_DEFAULT_MODEL: openai/gpt-5.6-luna
+  WC_DEFAULT_MODEL: wafer/DeepSeek-V4.1-Flash-1214

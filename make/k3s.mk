@@ -19,7 +19,7 @@ HARNESS_SYNC_STAMP  := $(STAMP_DIR)/harness-sync.stamp
 WEB_SYNC_STAMP      := $(STAMP_DIR)/web-sync.stamp
 
 .PHONY: k3s-up kubeconfig k3s-ready k3s-keda k8s-tools k8s-secrets k8s-secrets-edit k8s-apply \
-	k3s-deploy secrets-sync harness-sync harness web-sync web web-pf k3s-e2e k3s-down \
+	wc wc-dev secrets-sync harness-sync harness web-sync web web-pf k3s-e2e k3s-down \
 	k3s-web-logs web-dev web-dev-apply web-dev-pf web-dev-logs web-dev-down
 
 k3s-up:
@@ -112,14 +112,14 @@ web: web-sync
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 
 # Restarts are issued by the syncs before any wait, so both rollouts progress concurrently.
-k3s-deploy: harness-sync web-sync obs
+wc: harness-sync web-sync obs
 	$(KUBECTL) -n wc rollout status deploy/wc-harness --timeout=180s
 	$(KUBECTL) -n wc rollout status deploy/wc-web --timeout=180s
 
 web-pf:
 	$(KUBECTL) -n wc port-forward svc/wc-web 4321:4321
 
-k3s-web-logs:
+web-logs:
 	$(KUBECTL) -n wc logs -f deploy/wc-web
 
 # Astro dev server with host sources over a PVC
@@ -147,7 +147,9 @@ web-dev-down:
 	$(KUBECTL) -n wc delete pvc wc-web-src --ignore-not-found
 	-$(KUBECTL) delete pv wc-web-src --ignore-not-found
 
-k3s-e2e: k3s-up kubeconfig k3s-deploy
+wc-dev: web-dev obs
+
+k3s-e2e: k3s-up kubeconfig wc
 	./scripts/tests/e2e
 
 k3s-down:

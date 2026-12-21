@@ -10,7 +10,7 @@ This differs from prod by running the local-dev overlay (`k8s/overlays/local-dev
 
 ```sh
 make k3s-up
-make k3s-deploy
+make wc-dev
 ```
 
 For deployment only one part of wc:

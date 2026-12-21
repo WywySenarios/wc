@@ -1,14 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../base
+  - ../shared
+  - ../../../base/web
 patches:
-  - path: keda-patch.yaml
   - path: web-auth-patch.yaml
-  - path: providers-configmap.yaml
 images:
-  - name: wc-harness
-    newTag: dev
   - name: wc-web
     newTag: dev
   - name: wc-db-migrate

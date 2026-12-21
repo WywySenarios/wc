@@ -41,7 +41,9 @@ cleanup() {
 	"$kubectl" -n "$namespace" patch deploy wc-harness --type=json \
 		-p='[{"op":"remove","path":"/spec/template/spec/containers/0/command"}]' \
 		>/dev/null 2>&1 || true
-	"$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev 2>/dev/null |
+	"$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev/harness 2>/dev/null |
+		"$kubectl" apply -f - >/dev/null 2>&1 || true
+	"$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev/web 2>/dev/null |
 		"$kubectl" apply -f - >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
@@ -72,10 +74,10 @@ command -v "$kustomize" >/dev/null || fail "kustomize is required"
 command -v ksops >/dev/null || fail "ksops is required"
 test -e /dev/wc || fail "/dev/wc is missing; run make k3s-up with the FUSE mount"
 
-"$kubectl" wait --for=condition=Ready node/wc-k3s --timeout=180s
-"$kubectl" apply -f k8s/base/namespace.yaml
+"$kubectl" apply -f k8s/base/namespace/namespace.yaml
 "$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev/secrets | "$kubectl" apply -f -
-"$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev | "$kubectl" apply -f -
+"$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev/harness | "$kubectl" apply -f -
+"$kustomize" build "${k8s_flags[@]}" k8s/overlays/local-dev/web | "$kubectl" apply -f -
 "$kubectl" -n "$namespace" rollout status deploy/wc-db --timeout=180s
 "$kubectl" -n "$namespace" rollout status deploy/wc-web --timeout=180s
 

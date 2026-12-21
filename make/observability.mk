@@ -13,12 +13,12 @@ OBS_SOURCES := $(wildcard $(OBS_BASE_VALUES)/*.yaml $(OBS_LOCAL_VALUES)/*.yaml) 
 	$(shell find $(OBS_DASHBOARDS) -type f)
 OBS_STAMP := $(STAMP_DIR)/k3s-observability.stamp
 
-.PHONY: k3s-observability obs-pf
+.PHONY: obs obs-pf
 
-k3s-observability: $(OBS_STAMP)
+obs: $(OBS_STAMP)
 
 $(OBS_STAMP): $(OBS_SOURCES) make/observability.mk | $(STAMP_DIR)
-	@command -v helm >/dev/null || { echo "k3s-observability: helm is required" >&2; exit 1; }
+	@command -v helm >/dev/null || { echo "obs: helm is required" >&2; exit 1; }
 	helm repo add grafana https://grafana.github.io/helm-charts --force-update
 	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
 	helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts --force-update

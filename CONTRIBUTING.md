@@ -10,9 +10,24 @@ This differs from prod by running the local-dev overlay (`k8s/overlays/local-dev
 
 ```sh
 make k3s-up
-make kubeconfig
+make k3s-deploy
+```
+
+For deployment only one part of wc:
+
+```sh
 make web-dev
+make web
+make harness
+make obs
+```
+
+For port-fowarding:
+
+```sh
 make web-dev-pf
+make web-pf
+make obs-pf
 ```
 
 To teardown:
@@ -21,8 +36,6 @@ To teardown:
 make k3s-down
 ```
 
-`make k3s-deploy` and the `*-sync` targets are incremental through `.make/` stamps.
-Apply-only targets (`make k8s-apply`, `make db-apply`, `make web-dev-apply`) touch manifests without building images or installing charts.
 Delete `.make/` or a specific stamp to force a step to rerun.
 
 ### Grafana login

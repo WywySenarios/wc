@@ -21,7 +21,7 @@ endef
 .PHONY: db db-apply db-import db-image db-migrate-import db-sync db-stop db-reset
 
 db: k8s-tools db-import
-	$(KUBECTL) apply -f k8s/base/namespace.yaml
+	$(KUBECTL) apply -f k8s/base/namespace/namespace.yaml
 	$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) k8s/overlays/local-dev/secrets/db | $(KUBECTL) apply -f -
 	$(MAKE) db-apply
 	$(KUBECTL) -n $(DB_NAMESPACE) rollout status deploy/wc-db --timeout=180s
@@ -31,7 +31,7 @@ db: k8s-tools db-import
 # resource waits. Assumes the DB secret already exists (apply it via
 # make k8s-secrets or make db).
 db-apply: k8s-tools
-	$(KUBECTL) apply -f k8s/base/namespace.yaml
+	$(KUBECTL) apply -f k8s/base/namespace/namespace.yaml
 	$(KUSTOMIZE) build db | $(KUBECTL) apply -f -
 
 db-import:

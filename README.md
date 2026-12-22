@@ -8,30 +8,38 @@ Runs a coding agent in a container against a workspace. @TODO configureable work
 - `docker`
 - `kubectl`
 - `helm`
-- `kustomize`, `ksops`, `sops`, and `age` (provided by dotfiles)
+- `tilt`, `kustomize`, `ksops`, `sops`, and `age` (provided by dotfiles)
 - FUSE workspaces only: the host daemon, installed from the `wc-fuse` repository
 
 ## Local quickstart
 
+Local development runs under Tilt and the k3d cluster it drives:
+
 ```sh
-make k3s-up
-make kubeconfig
-make wc
-make web-pf
+mise trust
+mise run tilt:up
 ```
+
+The task boots the k3d cluster, writes `~/.kube/configs/wc`, and starts Tilt. Tilt renders the pinned KEDA and observability charts with `helm template` and applies their manifests. Tilt builds images with `docker_build`, renders `k8s/tilt/` with kustomize + ksops (including SOPS secrets), watches source/secret inputs, and port-forwards the web UI on `4321`.
+
+Hot reload for `wc-web`:
+
+```sh
+mise run tilt:up --web-dev
+```
+
+Edit SOPS-encrypted local secrets directly with `sops <path>`; Tilt re-renders on save.
 
 The web UI is locked behind authentication with a shared token in `k8s/overlays/local-dev/secrets/auth/wc-auth.sops.yaml`.
 The API accepts `Authorization: Bearer`.
 
-Manifest-only changes without building images or installing charts: `make k8s-apply`, `make db-apply`, `make web-dev-apply`, or the incremental `make harness-sync` / `make web-sync` / `make db-sync` / `make secrets-sync`.
-
-Database-only work: `make db` reapplies the local-dev Postgres manifests and `make db-reset` deletes the PVC to re-bootstrap.
+Database work: Tilt imports `postgres:18` and applies `k8s/tilt/db`; Postgres data lives on the `wc-db-data` PVC and is removed by teardown.
 
 Teardown:
 
 ```sh
-make k3s-down
-rm ~/.kube/configs/wc
+mise run tilt:down            # Tilt resources + wc namespace, SOPS secrets, KEDA, observability
+mise run tilt:down --destroy  # also remove the k3d cluster and kubeconfig
 ```
 
 ## Manifests
@@ -39,8 +47,7 @@ rm ~/.kube/configs/wc
 `k8s/base/` holds most deployment information.
 A real deploy overlay shall supply image tags/digests, DB host/SSL settings, and any additional secrets.
 
-`k8s/overlays/local-dev/` holds everything local k3s needs that a real deployment would supposedly provide: `:dev` image tags, local DB host/SSL settings, in-cluster Postgres, hot reload, local SOPS secrets, etc. The overlay is split into `shared/` (namespace, configmaps, provider secret), `harness/` (adds the harness, KEDA, prompt, formatters, skills), and `web/` (adds the web UI); `harness/` and `web/` each include `shared/`. `make harness`, `make web`, `make wc`, `make wc-dev`, `make k8s-secrets`, `make db`, and `make web-dev` target
-paths under this overlay.
+`k8s/tilt/` holds the local-dev composition Tilt renders: shared resources (namespace, configmaps, provider secret), local SOPS secrets, the local DB, harness/KEDA, web, and the web-dev overlay. `k8s/overlays/local-dev/` holds local-dev patches, values, and secrets that `k8s/tilt/` and the SOPS generators consume.
 
 ## Models
 
@@ -62,7 +69,7 @@ at `/mcp` and on each session page, including the connection error.
 
 Authentication tokens shall be located in the `wc-mcp-tokens` secret.
 
-You can refresh the secrets for local development with `make k8s-secrets`.
+You can refresh the secrets for local development with `sops <path>`; Tilt re-renders the affected manifests.
 
 ## Limitations
 
@@ -72,6 +79,6 @@ You can refresh the secrets for local development with `make k8s-secrets`.
 
 ## See also
 
-- `make/*.mk`
+- `mise-tasks/tilt/`
 - [wc-fuse](https://github.com/WywySenarios/wc-fuse)
 - [wc-web](https://github.com/WywySenarios/wc-web)

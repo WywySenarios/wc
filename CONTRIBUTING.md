@@ -6,37 +6,33 @@ See the `wc-fuse` repo-docs for installation.
 
 ## Development Quickstart
 
-This differs from prod by running the local-dev overlay (`k8s/overlays/local-dev/`) and allowing hot-reload through watching this checkout's wc-web submodule (`k8s/overlays/local-dev/web-dev/`).
-
 ```sh
-make k3s-up
-make wc-dev
+# Trust the repository's mise (feel free to read through the code!)
+mise trust
+# bring up k3s
+mise run tilt:up
 ```
 
-For deployment only one part of wc:
+Expect wc-web to be port-forwarded to port `4321`.
+
+To enable hot reload for wc-web, additionally pass in the `--web-dev` flag:
 
 ```sh
-make web-dev
-make web
-make harness
-make obs
+mise run tilt:up --web-dev
 ```
 
-For port-fowarding:
+Expect kubeconfig to be located at:
 
 ```sh
-make web-dev-pf
-make web-pf
-make obs-pf
+export KUBECONFIG="$HOME/.kube/configs/wc"
+# or use ./scripts/kubectl, which sets it for you
 ```
 
-To teardown:
+Teardown:
 
 ```sh
-make k3s-down
+mise run tilt:down
 ```
-
-Delete `.make/` or a specific stamp to force a step to rerun.
 
 ### Grafana login
 
@@ -50,4 +46,5 @@ To fetch the password:
 
 ## Manual Testing
 
-Refer to [the makefile README.](make/README.md)
+Refer to the [Makefile](Makefile).
+See [make/README.md](make/README.md).

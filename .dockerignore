@@ -1,3 +1,18 @@
-# Sources arrive through named build contexts; the main context only carries the
-# Dockerfile.
 *
+!Dockerfile
+!wc-harness
+!wc-harness/**
+!db
+!db/**
+!wc-tools
+!wc-tools/db
+!wc-tools/db/changelog
+!wc-tools/db/changelog/tools.sql
+
+wc-harness/.env
+wc-harness/.git
+wc-harness/.gitignore
+wc-harness/tools
+wc-harness/wc-harness
+wc-harness/*.test
+wc-harness/*.out

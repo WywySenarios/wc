@@ -1,5 +1,4 @@
 .env
-.make/
 test/.venv/
 test/__pycache__/
 .pytest_cache/

@@ -1,0 +1,65 @@
+# Astro dev server: edits under wc-web/src/ hot-reload without rebuilding the image.
+# The image name has no tag so Tilt injects the wc-web-dev content tag.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wc-web
+  namespace: wc
+spec:
+  template:
+    spec:
+      containers:
+        - name: wc-web
+          image: wc-web-dev
+          command: ["npm"]
+          args: ["run", "dev", "--", "--host", "0.0.0.0", "--port", "4321"]
+          env:
+            - name: NODE_ENV
+              value: development
+            - name: HOME
+              value: /tmp
+            - name: BETTER_AUTH_URL
+              value: http://127.0.0.1:4321
+          # Vite's dependency optimizer needs more memory than the built server.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          # The dev server compiles on demand and must not be restarted by a slow first render.
+          livenessProbe: null
+          readinessProbe:
+            httpGet:
+              path: /api/ready
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            # Only src/ is hot-reloaded; application code and styles live here.
+            - name: src
+              mountPath: /app/src
+              subPath: src
+              readOnly: true
+            # Some other mounts are required for caching and therefore normal operation.
+            - name: astro-cache
+              mountPath: /app/.astro
+            - name: vite-cache
+              mountPath: /app/node_modules/.vite
+            - name: vite-temp
+              mountPath: /app/node_modules/.vite-temp
+            - name: astro-modules-cache
+              mountPath: /app/node_modules/.astro
+      volumes:
+        - name: src
+          persistentVolumeClaim:
+            claimName: wc-web-src
+        - name: astro-cache
+          emptyDir: {}
+        - name: vite-cache
+          emptyDir: {}
+        - name: vite-temp
+          emptyDir: {}
+        - name: astro-modules-cache
+          emptyDir: {}

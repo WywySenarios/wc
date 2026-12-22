@@ -1,4 +1,4 @@
-# Ephemeral dev overlay: runs the Astro dev server so edits under wc-web/src/ hot-reload without rebuilding the image. Revert with `make web-dev-down`.
+# Ephemeral dev overlay: runs the Astro dev server so edits under wc-web/src/ hot-reload without rebuilding the image.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

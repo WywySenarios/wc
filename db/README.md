@@ -6,19 +6,20 @@ Liquibase runner and superuser bootstrap for the `wc` database.
 
 ## Local database
 
-`make db` applies `k8s/overlays/local-dev/db/` (through the `db/` kustomization) to the local k3s cluster: a `postgres:18`
+Tilt applies `k8s/tilt/db` to the local k3d cluster: a Postgres 18
 Deployment backed by the `wc-db-data` PVC, with `bootstrap.sh` mounted as a
-ConfigMap at `/docker-entrypoint-initdb.d/`. Run `make k3s-up` and
-`make kubeconfig` first. Postgres 18 keeps its data under `/var/lib/postgresql`
-(not `/var/lib/postgresql/data`).
+ConfigMap at `/docker-entrypoint-initdb.d/`. `mise run tilt:up` starts the k3d cluster
+and imports `postgres:18` first. Postgres 18 keeps its data under
+`/var/lib/postgresql` (not `/var/lib/postgresql/data`).
 
 The `wc-db` Secret is SOPS-encrypted in `k8s/overlays/local-dev/secrets/db/wc-db.sops.yaml` and
-rendered with ksops by `make k8s-secrets` (full flow) or `make db` (DB only).
+rendered with ksops by Tilt (`k8s/tilt/secrets`).
 In-cluster consumers read `DATABASE_HOST` (`wc-db`), `DATABASE_PORT`, and
 `DATABASE_NAME` from that Secret.
 
 The official image only runs `/docker-entrypoint-initdb.d` on a fresh volume,
-so `make db-reset` deletes the PVC and re-runs `bootstrap.sh`.
+so `mise run tilt:down` removes the namespace and PVC (or `mise run tilt:down --destroy`
+also removes the k3d cluster); the next `mise run tilt:up` re-bootstraps `bootstrap.sh`.
 
 ## Migrations
 

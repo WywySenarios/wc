@@ -39,9 +39,7 @@ pipeline {
               printf '%s' "$REGISTRY_PASSWORD" |
                 docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
 
-              make docker-image IMAGE="$REGISTRY/wc-harness:$TAG"
-              make web-image WEB_IMAGE="$REGISTRY/wc-web:$TAG"
-              make db-image DB_IMAGE="$REGISTRY/wc-db-migrate:$TAG"
+              scripts/ci/build-images.sh
 
               docker tag "$REGISTRY/wc-harness:$TAG" "$REGISTRY/wc-harness:$SHA"
               docker tag "$REGISTRY/wc-web:$TAG" "$REGISTRY/wc-web:$SHA"

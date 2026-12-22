@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Tear down the Tilt local-dev stack."
+set -euo pipefail
+
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$repo_root"
+repo_name=$(basename -- "$repo_root")
+
+K3D_CLUSTER=${K3D_CLUSTER:-wc}
+KUBECONFIG_FILE="$HOME/.kube/configs/$repo_name"
+
+k3d cluster delete "$K3D_CLUSTER" >/dev/null 2>&1 || true
+rm -f "$KUBECONFIG_FILE"

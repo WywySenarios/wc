@@ -1,9 +1,9 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../k8s/overlays/local-dev/db
+  - ../../overlays/local-dev/db
 configMapGenerator:
   - name: wc-db-bootstrap
     namespace: wc
     files:
-      - 00-bootstrap.sh=bootstrap.sh
+      - 00-bootstrap.sh=../../../db/bootstrap.sh

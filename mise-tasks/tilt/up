@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#MISE description="Boot the local k3d cluster and kubeconfig and start Tilt (--web-dev for Astro hot reload)."
+set -euo pipefail
+
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+: "${KUBECONFIG:=$HOME/.kube/configs/wc}"
+export KUBECONFIG
+install -d -m 700 "$(dirname "$KUBECONFIG")"
+
+if ! k3d cluster start wc >/dev/null 2>&1; then
+	k3d cluster create wc \
+		--servers 1 --agents 0 \
+		--image rancher/k3s:v1.37.2-k3s1 \
+		--api-port 127.0.0.1:6443 \
+		--registry-create wc-registry \
+		--port 127.0.0.1:4318:30418@server:0 \
+		--volume /dev/wc:/dev/wc:rshared@server:0 \
+		--volume "$PWD/wc-web:/src/wc-web@server:0" \
+		--k3s-arg "--disable=traefik@server:0" \
+		--k3s-arg "--disable=servicelb@server:0" \
+		--wait >&2
+fi
+
+if [[ "${1:-}" == "--web-dev" ]]; then
+	export WC_WEB_DEV=1
+	shift
+fi
+exec tilt up "$@"

@@ -1,20 +1,4 @@
-# Shared settings for both flows. Database work lives in db.mk; local image
-# work lives in docker.mk; the cluster lifecycle lives in k3s.mk.
-
-IMAGE      ?= wc-harness:dev
-WEB_IMAGE  ?= wc-web:dev
-KUBECTL    ?= ./scripts/kubectl
-K3S_NAME   ?= k3s
-K3S_IMAGE  ?= rancher/k3s:v1.37.2-k3s1
-K3S_DATA   ?= k3s-data
-
-REPO_NAME       := $(notdir $(CURDIR))
-KUBECONFIG_FILE := $(HOME)/.kube/configs/$(REPO_NAME)
-STAMP_DIR       ?= .make
-
-# Stamped targets record completed work. Delete a stamp (or the directory) to force a rerun.
-$(STAMP_DIR):
-	mkdir -p $@
+# CI and test entrypoints only. Local-dev runs under Tilt (see CONTRIBUTING.md).
 
 .DEFAULT_GOAL := no-goal
 .PHONY: no-goal check schema
@@ -36,8 +20,3 @@ check: schema
 	cd wc-web && ./scripts/tests/format
 	cd wc-web && ./scripts/tests/check
 	cd wc-web && ./scripts/tests/unit
-
-include make/db.mk
-include make/docker.mk
-include make/observability.mk
-include make/k3s.mk

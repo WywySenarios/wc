@@ -1,6 +1,6 @@
-# Local k3s: expose OTLP and spanmetrics on deterministic NodePorts so the host
-# FUSE daemon can reach the collector through the published k3s container port
-# (see make/k3s.mk). In-cluster clients keep using the ClusterIP and normal ports.
+# Local k3d: expose OTLP and spanmetrics on deterministic NodePorts so the host
+# FUSE daemon can reach the collector through the published k3d node port
+# (see mise run tilt:up). In-cluster clients keep using the ClusterIP and normal ports.
 service:
   type: NodePort
 ports:
